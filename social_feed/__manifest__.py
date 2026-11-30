@@ -3,7 +3,7 @@
     'version': '20.0.2.0.1',
     'category': 'Social',
     'summary': "Fil d'actualité agrégé : posts, stories, événements, propositions, préférences + read state",
-    'author': 'Bemade',
+    'author': 'XtremXpert',
     'license': 'LGPL-3',
     'depends': [
         'club_social_profile',

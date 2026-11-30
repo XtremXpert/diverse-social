@@ -3,7 +3,7 @@
     'version': '20.0.2.1.0',
     'category': 'Social / Communication',
     'summary': "Messagerie privée via Discuss natif — test A/B vs social_messaging",
-    'author': 'Bemade',
+    'author': 'XtremXpert',
     'license': 'LGPL-3',
     # NB : pas de dépendance à social_messaging — coexistence sans couplage, pour
     # faciliter sa désinstallation au cutover. On unifie sur discuss.channel : le

@@ -4,7 +4,7 @@
     'version': '20.0.1.0.0',
     'category': 'Club',
     'depends': ['base'],
-    'author': 'Bemade',
+    'author': 'XtremXpert',
     'license': 'LGPL-3',
     'installable': True,
     'demo': [],

@@ -3,7 +3,7 @@
     'version': '20.0.1.0.0',
     'category': 'Social',
     'summary': 'Private direct messaging between users — RETIRÉ au profit de Discuss (social_messaging_discuss)',
-    'author': 'Bemade, Odoo Community Association (OCA)',
+    'author': 'XtremXpert, Odoo Community Association (OCA)',
     'website': 'https://github.com/OCA/social',
     'license': 'LGPL-3',
     'depends': [

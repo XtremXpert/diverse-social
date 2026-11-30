@@ -3,7 +3,7 @@
     'version': '20.0.1.0.1',
     'category': 'Social',
     'summary': 'Public /community/help page with configurable charter',
-    'author': 'Bemade',
+    'author': 'XtremXpert',
     'license': 'LGPL-3',
     'depends': [
         'portal',

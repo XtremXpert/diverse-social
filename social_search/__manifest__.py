@@ -3,7 +3,7 @@
     'version': '20.0.1.0.0',
     'category': 'Social',
     'summary': 'Recherche unifiée membres/groupes/événements/posts avec respect de la visibilité',
-    'author': 'Bemade',
+    'author': 'XtremXpert',
     'license': 'LGPL-3',
     'depends': [
         'club_social_profile',

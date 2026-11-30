@@ -41,7 +41,7 @@ Phase 3 :
 ⚠️ Le contenu fourni est un PLACEHOLDER à faire valider par un professionnel de
 la santé avant toute mise en ligne réelle.
     """,
-    "author": "Bemade",
+    "author": "XtremXpert",
     "license": "LGPL-3",
     "depends": ["website", "social_base", "social_safety", "social_negotiation"],
     "data": [

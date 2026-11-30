@@ -22,7 +22,7 @@ Exposed via ``/social/api/posts``:
 Deleting a category sets ``post.category_id`` to NULL — content is more
 valuable than its categorisation.
 """,
-    'author': 'Bemade',
+    'author': 'XtremXpert',
     'license': 'LGPL-3',
     'depends': [
         'social_base',

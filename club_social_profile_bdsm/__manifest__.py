@@ -3,7 +3,7 @@
     'version': '20.0.1.0.0',
     'category': 'Social',
     'summary': 'BDSM-specific profile fields, kinks and compatibility scoring',
-    'author': 'Bemade',
+    'author': 'XtremXpert',
     'license': 'LGPL-3',
     'depends': [
         'club_social_profile',

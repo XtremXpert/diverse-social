@@ -3,7 +3,7 @@
     'version': '20.0.1.0.1',
     'category': 'Social',
     'summary': 'Community events with circle-based visibility — extends Odoo Event',
-    'author': 'Bemade',
+    'author': 'XtremXpert',
     'license': 'LGPL-3',
     'depends': ['event', 'social_circles'],
     'data': [

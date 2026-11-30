@@ -3,7 +3,7 @@
     'version': '20.0.1.0.0',
     'category': 'Social / Privacy',
     'summary': 'Bridge data-protection OCA with social modules for Loi 25 compliance',
-    'author': 'Bemade',
+    'author': 'XtremXpert',
     'license': 'LGPL-3',
     'depends': [
         'privacy',

@@ -15,7 +15,7 @@ Application mobile du réseau social (iOS) :
 
 Contrat de l'API : README.md.
 """,
-    'author': 'Bemade',
+    'author': 'XtremXpert',
     'license': 'LGPL-3',
     'depends': [
         'club_membership',

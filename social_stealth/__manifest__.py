@@ -37,7 +37,7 @@ Périmètre v1 — NE couvre PAS :
   le digest et les notifications passent par le helper explicite
   ``_display_name_for_user()``, qui reste la voie canonique hors requête.
 """,
-    'author': 'Bemade',
+    'author': 'XtremXpert',
     'license': 'LGPL-3',
     'depends': [
         'club_social_profile',

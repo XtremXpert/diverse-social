@@ -18,7 +18,7 @@ social : il s'y greffe.
     on déclenche l'invitation d'inscription (vouching). À l'inscription, l'invité
     reçoit l'invitation de groupe/cercle in-site (pas d'ajout silencieux).
     """,
-    "author": "Bemade",
+    "author": "XtremXpert",
     "license": "LGPL-3",
     "depends": [
         "club_social_profile",

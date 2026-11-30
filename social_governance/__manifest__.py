@@ -3,7 +3,7 @@
     'version': '20.0.1.0.0',
     'category': 'Social',
     'summary': 'Community governance: proposals, votes and public decision log',
-    'author': 'Bemade',
+    'author': 'XtremXpert',
     'license': 'LGPL-3',
     'depends': ['social_base', 'club_social_profile', 'portal'],
     'data': [

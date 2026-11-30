@@ -19,7 +19,7 @@ contenu n'est pas supprimé (modération possible).
 Aucune donnée de présence temps réel permanente : la session est explicite,
 bornée dans le temps, et l'utilisateur peut la couper à tout moment.
     """,
-    'author': 'Bemade',
+    'author': 'XtremXpert',
     'license': 'LGPL-3',
     'depends': [
         'social_messaging_discuss',   # hook _smd_message_exception + discuss.channel

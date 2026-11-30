@@ -13,7 +13,7 @@ et peut faire partie de plusieurs relations.
 * crée elle-même les relations à deux (``res.partner.relation``) entre ses membres : les cercles
   « Partenaires » et les règles de visibilité existantes continuent de fonctionner.
 """,
-    'author': 'Bemade',
+    'author': 'XtremXpert',
     'license': 'LGPL-3',
     'depends': [
         'mail',

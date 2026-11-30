@@ -3,7 +3,7 @@
     'version': '20.0.2.0.0',
     'category': 'Social',
     'summary': 'Member profiles, connections, and notifications for private clubs',
-    'author': 'Bemade',
+    'author': 'XtremXpert',
     'license': 'LGPL-3',
     'depends': [
         'social_base',
