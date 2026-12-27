@@ -34,7 +34,7 @@
                                         </t>
                                         <t t-else="">
                                             <div class="d-flex align-items-center justify-content-center h-100" style="color:white; font-size:18px;">
-                                                <t t-out="((cd.get('other_profile') and (cd['other_profile'].stealth_name or '')) or (cd['other_user'] and cd['other_user'].name) or '?')[0].upper()"/>
+                                                <t t-out="(cd.get('display_name') or '?')[0].upper()"/>
                                             </div>
                                         </t>
                                     </div>
@@ -42,7 +42,10 @@
                                     <div class="flex-grow-1 overflow-hidden">
                                         <div class="d-flex justify-content-between align-items-baseline">
                                             <span class="fw-semibold" style="font-size:0.95rem;">
-                                                <t t-out="(cd.get('other_profile') and (cd['other_profile'].stealth_name or (cd['other_user'] and cd['other_user'].name))) or (cd['other_user'] and cd['other_user'].name) or 'Inconnu'"/>
+                                                <t t-out="cd.get('display_name') or 'Inconnu'"/>
+                                                <t t-if="cd.get('is_group')">
+                                                    <span class="text-muted" style="font-size:0.75rem; font-weight:400;">· groupe</span>
+                                                </t>
                                             </span>
                                             <span class="text-muted" style="font-size:0.75rem;">
                                                 <t t-if="cd['last_date']">
