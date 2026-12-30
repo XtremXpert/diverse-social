@@ -1,4 +1,4 @@
-from odoo import http
+from odoo import http, _
 from odoo.http import request
 from odoo.http.stream import content_disposition
 from odoo.exceptions import AccessDenied, AccessError
@@ -25,9 +25,13 @@ class DiscussChatsPortal(http.Controller):
     # exactement l'écran d'avant (conversations à deux seulement).
     SHOW_GROUP_CHATS = True
 
+    # Nombre maximal de messages montrés par une recherche dans une conversation.
+    SEARCH_LIMIT = 100
+
     @http.route(['/my/messages', '/my/chats'], type='http', auth='user', website=True, sitemap=False)
-    def my_chats(self, **kw):
+    def my_chats(self, q=None, **kw):
         user = request.env.user
+        q = (q or '').strip()
         Profile = request.env['club_social_profile.profile'].sudo()
         # Canaux dont l'utilisateur courant est membre : les deux types qui ont
         # un sens sur le portail. sudo + filtre explicite sur son membership (le
@@ -76,9 +80,133 @@ class DiscussChatsPortal(http.Controller):
                 'attachments': self._last_message_attachments(ch, last_msg),
                 'last_date': last_msg.date if last_msg else False,
                 'unread': self_member.message_unread_counter if self_member else 0,
+                'search_url': '/my/chats/%s/search' % ch.id,
             })
+
+        # Recherche par pseudonyme : ce qui est affiché, c'est le nom de la conversation
+        # (pseudonyme du correspondant, ou nom du groupe). Le filtre porte donc sur la
+        # même chaîne que celle montrée au membre — jamais sur le vrai nom des membres.
+        if q:
+            needle = q.casefold()
+            chat_data = [cd for cd in chat_data if needle in (cd['display_name'] or '').casefold()]
+
         return request.render('social_messaging_discuss.portal_chats_list', {
             'chat_data': chat_data,
+            'q': q,
+            'page_name': 'chats',
+        })
+
+    # ── Recherche dans le corps des messages d'une conversation ──────────────
+    #
+    # Ce que le portail peut montrer d'un message, c'est ce que le membre verrait dans
+    # le fil : le corps du message et le pseudonyme de son auteur. La recherche ne sort
+    # jamais d'une conversation dont l'utilisateur est membre (404 sinon, sans dire si
+    # la conversation existe).
+
+    def _smd_search_channel(self, channel_id):
+        """La conversation (chat à deux ou de groupe) dont l'utilisateur courant est
+        membre, sinon None — 404 côté route, sans révéler son existence."""
+        user = request.env.user
+        types = ['chat', 'group'] if self.SHOW_GROUP_CHATS else ['chat']
+        channel = request.env['discuss.channel'].sudo().search([
+            ('id', '=', channel_id),
+            ('channel_type', 'in', types),
+            ('channel_member_ids.partner_id', '=', user.partner_id.id),
+        ], limit=1)
+        return channel or None
+
+    def _smd_channel_display_name(self, channel, user):
+        """Nom de la conversation tel que le membre le voit : nom du groupe, ou pseudonyme
+        du correspondant pour une conversation à deux."""
+        if channel.channel_type == 'group':
+            return channel.name
+        other_partner = channel.channel_member_ids.partner_id.filtered(
+            lambda p: p != user.partner_id)[:1]
+        return self._smd_name_for(other_partner, user) or _('Conversation')
+
+    def _smd_name_for(self, partner, user):
+        """Nom de `partner` tel que `user` a le droit de le voir : pseudonyme pour un
+        membre du portail, vrai nom pour un utilisateur interne (modération)."""
+        if not partner:
+            return _('Système')
+        if user._is_internal():
+            return partner.name or ''
+        other_user = partner.sudo().user_ids[:1]
+        if not other_user:
+            return partner.name or ''
+        return request.env['club_social_profile.profile'].sudo()._display_name_for_user(other_user)
+
+    def _smd_highlight(self, text, needle):
+        """Découpe `text` en fragments ``[{'text': ..., 'match': bool}]`` : le gabarit
+        échappe le texte et n'entoure de `<mark>` que les fragments trouvés."""
+        if not needle:
+            return [{'text': text, 'match': False}]
+        low, low_needle = text.casefold(), needle.casefold()
+        parts, start = [], 0
+        while True:
+            found = low.find(low_needle, start)
+            if found < 0:
+                break
+            if found > start:
+                parts.append({'text': text[start:found], 'match': False})
+            parts.append({'text': text[found:found + len(needle)], 'match': True})
+            start = found + len(needle)
+        if start < len(text):
+            parts.append({'text': text[start:], 'match': False})
+        return parts or [{'text': text, 'match': False}]
+
+    def _smd_excerpt(self, body, needle, size=90):
+        """Extrait lisible autour de la première occurrence de `needle` (ou le début)."""
+        text = ' '.join((html2plaintext(body or '') or '').split())
+        found = text.casefold().find(needle.casefold()) if needle else -1
+        if found >= 0 and found > size // 2:
+            start = max(0, found - size // 2)
+            text = '…' + text[start:]
+        if len(text) > size * 2:
+            text = text[:size * 2] + '…'
+        return self._smd_highlight(text, needle)
+
+    @http.route([
+        '/my/messages/<int:channel_id>/search',
+        '/my/chats/<int:channel_id>/search',
+    ], type='http', auth='user', website=True, sitemap=False)
+    def chat_search(self, channel_id, q=None, **kw):
+        """Recherche dans le corps des messages d'une conversation du portail."""
+        user = request.env.user
+        channel = self._smd_search_channel(channel_id)
+        if not channel:
+            raise request.not_found()
+        q = (q or '').strip()
+        rows, truncated = [], False
+        if q:
+            # Candidats par `ilike` (indexé sur le corps), puis contrôle sur le TEXTE du
+            # message : un terme qui ne figure que dans le HTML (balise, attribut, lien)
+            # n'est pas une correspondance.
+            needle = q.casefold()
+            safe_q = q.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')
+            candidates = request.env['mail.message'].sudo().search([
+                ('model', '=', 'discuss.channel'),
+                ('res_id', '=', channel.id),
+                ('body', 'ilike', safe_q),
+            ], order='id desc', limit=self.SEARCH_LIMIT + 1)
+            for message in candidates:
+                text = ' '.join((html2plaintext(message.body or '') or '').split())
+                if needle not in text.casefold():
+                    continue
+                if len(rows) >= self.SEARCH_LIMIT:
+                    truncated = True
+                    break
+                rows.append({
+                    'date': message.date,
+                    'author': self._smd_name_for(message.author_id, user),
+                    'excerpt': self._smd_excerpt(message.body, q),
+                })
+        return request.render('social_messaging_discuss.portal_chats_search', {
+            'channel': channel,
+            'channel_name': self._smd_channel_display_name(channel, user),
+            'q': q,
+            'rows': rows,
+            'truncated': truncated,
             'page_name': 'chats',
         })
 

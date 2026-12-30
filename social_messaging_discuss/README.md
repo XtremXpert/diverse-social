@@ -34,10 +34,25 @@ Discuss (OWL) reçoit l'URL du portail dans les champs `smd_url` / `smd_thumb_ur
 La politique (formats acceptés, photo réenregistrée sans EXIF, miniature, contrôle d'appartenance) est ici et
 seule : `social_mobile_chat` l'appelle, elle n'est plus dupliquée.
 
+## Recherche dans les conversations
+
+- Dans `/my/messages`, une barre de recherche (`?q=`) filtre les conversations par **nom affiché** de la conversation : le pseudonyme du correspondant, ou le nom du groupe. Le filtre porte sur la même chaîne que celle montrée au membre, jamais sur le vrai nom. `%` et `_` sont des caractères ordinaires.
+- Sous chaque conversation, un lien « Rechercher dans cette conversation » mène à `/my/chats/<channel_id>/search` (alias `/my/messages/<channel_id>/search`) : le corps des messages de cette conversation est cherché, l'extrait est montré avec le terme mis en évidence (`<mark>`), l'auteur sous son pseudonyme. Route réservée aux membres de la conversation (404 sinon, sans dire si elle existe), uniquement pour les types `chat` et `group`, 100 résultats au plus (les plus récents).
+- La recherche ignore la casse et ne se fie pas au seul `ilike` : un terme qui ne figure que dans le HTML (balise, attribut, lien) n'est pas une correspondance.
+
+## Répondre en citation, pièces jointes, messages vocaux
+
+Ces trois gestes du composeur sont **ceux de Discuss 20** ; le module ne les réécrit pas et des tests les fixent (`tests/test_composeur_natif.py`) pour voir la casse si Odoo change le contrat :
+
+- **Répondre** (menu d'un message → Reply) affiche « Replying to … » au-dessus du composeur et le message envoyé porte `parent_id` sur `mail.message` : le fil montre l'original en citation et le client reçoit la réponse dans le `store_data`. Vérifié dans le portail avec un compte membre.
+- **Glisser-déposer et collage** dans le composeur : `dropzoneRef` est branché sur le client Discuss public ; un fichier déposé ou une image collée passe par `/mail/attachment/upload` et se retrouve dans le composeur. (La politique de type/EXIF sur ce chemin d'envoi n'est pas encore appliquée — voir la limite ci-dessous.)
+- **Messages vocaux** : un `.m4a` de l'application (`audio/mp4`) et un `.mp3` du site, marqués par `discuss.voice.metadata`, s'affichent et se lisent dans le fil du portail (lecteur vocal natif) ; le fichier est servi aux membres avec leur jeton de pièce jointe.
+
 ## Accès et limites
 
 - Le blocage `social_safety` empêche d'ouvrir une conversation et d'envoyer un message, même par la route native de Discuss. Les messages système ne sont pas bloqués.
 - Ces règles ne touchent que les conversations privées (`chat`), jamais les canaux, groupes ou le clavardage en direct.
+- Le composeur du portail applique la politique d'Odoo sur l'envoi (un SVG déposé par un membre sort en `text/plain`), mais pas encore celle de `social_mobile_chat` : un SVG, un HTML ou un JS collé dans le composeur du portail est accepté tel quel, et une photo envoyée du portail n'est pas réécrite sans EXIF. À faire côté envoi (le filtrage à la lecture, lui, est assuré par la route des pièces jointes).
 - D'après le manifeste, les notifications de `social_notifications` et l'export ou l'anonymisation de `social_privacy` ne couvrent pas encore les messages Discuss.
 
 ## Dépendances et tests
