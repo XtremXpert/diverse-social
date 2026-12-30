@@ -1,6 +1,6 @@
 {
     'name': 'Social Calling',
-    'version': '20.0.2.0.1',
+    'version': '20.0.2.1.0',
     'category': 'Social / Communication',
     'summary': "Sonnerie d'appel entrant et présence sur le portail",
     'author': 'XtremXpert',

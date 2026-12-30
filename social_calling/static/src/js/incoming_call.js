@@ -72,6 +72,28 @@ function accept(roomUrl) {
     window.location.href = roomUrl;
 }
 
+// Jeton CSRF de la page (odoo.csrf_token, meta ou champ caché) : le dispatcheur d'Odoo ne lit
+// pas de jeton dans un corps JSON, il faut ?csrf_token=… dans l'URL.
+function csrfToken() {
+    if (typeof odoo !== "undefined" && odoo.csrf_token) return odoo.csrf_token;
+    const meta = document.querySelector('meta[name="csrf-token"]');
+    if (meta) return meta.getAttribute("content") || "";
+    const input = document.querySelector('input[name="csrf_token"]');
+    return input ? input.value : "";
+}
+
+// Refuser un appel venu du portail (/my/messages) : sa route à lui, /my/messages/<id>/call/decline.
+// La page n'est pas le client Discuss : /mail/rtc/channel/leave_call n'y a pas de session RTC.
+function declinePortalCall(channelId) {
+    const token = encodeURIComponent(csrfToken());
+    return fetch(`/my/messages/${channelId}/call/decline?csrf_token=${token}`, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
+    });
+}
+
 // Déduplication : marque une session comme déjà traitée (répondue/refusée) pour
 // que le rejeu de la notif par le bus (à la reconnexion sur la page Discuss) ne
 // fasse pas réapparaître/resonner l'overlay.
@@ -116,6 +138,9 @@ function showIncoming(payload) {
         // (à deux, son appel se termine alors, voir social_calling_discuss).
         if (payload.provider === "discuss" && payload.channel_id) {
             rpc("/mail/rtc/channel/leave_call", { channel_id: payload.channel_id }).catch(() => {});
+        } else if (payload.provider === "portal" && payload.channel_id) {
+            // Appel du portail : la route du portail, sans quitter la page.
+            declinePortalCall(payload.channel_id).catch(() => {});
         }
         dismiss();
     });
