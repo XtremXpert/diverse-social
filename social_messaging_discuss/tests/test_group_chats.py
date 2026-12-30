@@ -1,22 +1,37 @@
-from odoo.tests import TransactionCase, tagged
+import unittest
+
+from odoo import Command
+from odoo.tests import HttpCase, tagged
 
 
-def _make_user(env, name, login, member=True):
-    """Membre du club : utilisateur interne + groupe social (comme la vraie population)."""
-    group_ids = [(4, env.ref('base.group_user').id)]
-    if member:
-        group_ids.append((4, env.ref('social_base.group_social_user').id))
+def _make_user(env, name, login):
+    """Membre du réseau : utilisateur portail + groupe social (la vraie population)."""
     return env['res.users'].create({
         'name': name, 'login': login, 'email': '%s@groups.test' % login,
-        'password': 'Test1234!', 'group_ids': group_ids,
+        'password': 'Test1234!',
+        'group_ids': [
+            (4, env.ref('base.group_portal').id),
+            (4, env.ref('social_base.group_social_user').id),
+        ],
+    })
+
+
+def _group_channel(env, name, users):
+    """Conversation de groupe telle que la créent les groupes (social_group_discuss)
+    et les relations (social_relation) : un discuss.channel de type « group » avec
+    ses membres. Les tests du portail ne dépendent donc pas de ces modules."""
+    return env['discuss.channel'].sudo().create({
+        'name': name,
+        'channel_type': 'group',
+        'channel_member_ids': [Command.create({'partner_id': u.partner_id.id}) for u in users],
     })
 
 
 @tagged('social_messaging_discuss', 'group_chats', 'post_install', '-at_install')
-class TestPortalGroupChatsData(TransactionCase):
-    """La liste du portail (/my/messages) doit montrer les conversations de
-    GROUPE des groupes dont on est membre, sans jamais montrer celles des
-    autres : c'est l'écran que le membre ouvre avant la démonstration."""
+class TestPortalGroupChats(HttpCase):
+    """Le portail /my/messages montre la conversation des groupes dont on est membre —
+    et rien d'autre : un non-membre ne voit pas la ligne et reçoit un 404 qui ne dit
+    pas si le canal existe."""
 
     @classmethod
     def setUpClass(cls):
@@ -24,92 +39,142 @@ class TestPortalGroupChatsData(TransactionCase):
         cls.alice = _make_user(cls.env, 'Grp Alice', 'grp_alice')
         cls.bob = _make_user(cls.env, 'Grp Bob', 'grp_bob')
         cls.outsider = _make_user(cls.env, 'Grp Outsider', 'grp_outsider')
-        cls.plain = _make_user(cls.env, 'Grp Plain', 'grp_plain', member=False)
-        cls.Group = cls.env['social_group.group']
+        cls.channel = _group_channel(cls.env, 'Sorties du samedi', cls.alice | cls.bob)
 
-    def _make_group(self, name, users):
-        return self.Group.with_user(self.env.ref('base.user_admin')).create({
-            'name': name,
-            'member_ids': [(6, 0, [u.id for u in users])],
-        })
+    def _my_messages(self, user):
+        self.authenticate(user.login, 'Test1234!')
+        resp = self.url_open('/my/messages')
+        self.assertEqual(resp.status_code, 200, "l'écran des messages doit s'ouvrir")
+        return resp.text
 
-    def _portal_channels(self, user):
-        """La requête exacte du contrôleur, pour cet utilisateur.
+    def _member(self, user):
+        return self.channel.channel_member_ids.filtered(
+            lambda m: m.partner_id == user.partner_id)
 
-        Le contrôleur demande les canaux dont l'utilisateur courant est membre,
-        en retenant les types qui ont un sens sur le portail (conversations à
-        deux et conversations de groupe).
-        """
-        return self.env['discuss.channel'].sudo().search([
-            ('channel_type', 'in', ['chat', 'group']),
-            ('channel_member_ids.partner_id', '=', user.partner_id.id),
-        ], order='last_interest_dt desc')
+    def test_member_sees_the_group_conversation(self):
+        html = self._my_messages(self.alice)
+        self.assertIn('Sorties du samedi', html)
+        # Une conversation de groupe n'a pas de correspondant : la ligne porte la
+        # mention « groupe » et mène au fil Discuss du canal.
+        self.assertIn('· groupe', html)
+        self.assertIn('/discuss/channel/%s' % self.channel.id, html)
 
-    def _portal_rows(self, user):
-        """Les lignes telles que le contrôleur les prépare pour le gabarit."""
-        rows = []
-        for ch in self._portal_channels(user):
-            is_group = ch.channel_type == 'group'
-            rows.append({
-                'channel': ch,
-                'is_group': is_group,
-                'display_name': ch.name,
-                'member_count': len(ch.channel_member_ids),
-            })
-        return rows
+    def test_outsider_does_not_see_the_group_conversation(self):
+        html = self._my_messages(self.outsider)
+        self.assertNotIn('Sorties du samedi', html)
+        self.assertNotIn('/discuss/channel/%s' % self.channel.id, html)
 
-    def test_group_gets_a_channel(self):
-        group = self._make_group('Les amis du parc', [self.alice, self.bob])
-        self.assertTrue(group.channel_id, "un groupe doit avoir sa conversation")
-        self.assertEqual(group.channel_id.channel_type, 'group')
-        self.assertEqual(
-            set(group.channel_id.channel_member_ids.partner_id.ids),
-            {self.alice.partner_id.id, self.bob.partner_id.id})
+    def test_member_opens_the_group_thread(self):
+        self.authenticate(self.alice.login, 'Test1234!')
+        resp = self.url_open('/discuss/channel/%s' % self.channel.id)
+        self.assertEqual(resp.status_code, 200)
 
-    def test_group_conversation_is_in_the_portal_list(self):
-        group = self._make_group('Sorties du samedi', [self.alice, self.bob])
-        rows = self._portal_rows(self.alice)
-        names = [r['display_name'] for r in rows]
-        self.assertIn('Sorties du samedi', names)
-        row = next(r for r in rows if r['channel'] == group.channel_id)
-        self.assertTrue(row['is_group'])
-        self.assertEqual(row['member_count'], 2)
+    def test_outsider_gets_404_on_the_group_thread(self):
+        self.authenticate(self.outsider.login, 'Test1234!')
+        resp = self.url_open('/discuss/channel/%s' % self.channel.id)
+        self.assertEqual(resp.status_code, 404,
+                         "un non-membre ne doit pas savoir que le canal existe")
 
-    def test_outsider_has_no_group_row(self):
-        self._make_group('Cercle fermé', [self.alice])
-        names = [r['display_name'] for r in self._portal_rows(self.outsider)]
-        self.assertNotIn('Cercle fermé', names)
+    def test_anonymous_gets_404_on_the_group_thread(self):
+        resp = self.url_open('/discuss/channel/%s' % self.channel.id)
+        self.assertEqual(resp.status_code, 404)
 
-    def test_group_channel_is_reachable_at_discuss_url(self):
-        group = self._make_group('Cuisine collective', [self.alice])
-        self.assertTrue(group.channel_id)
-        # le portail renvoie vers /discuss/channel/<id> : le canal doit exister et être actif
-        self.assertTrue(group.channel_id.active)
-
-    def test_membership_change_follows_the_channel(self):
-        group = self._make_group('Club de lecture', [self.alice])
-        ch = group.channel_id
-        group.write({'member_ids': [(4, self.bob.id)]})
-        self.assertIn(self.bob.partner_id, ch.channel_member_ids.partner_id)
-        # le nouvel arrivant voit la conversation, comme les autres membres
-        self.assertIn('Club de lecture',
-                      [r['display_name'] for r in self._portal_rows(self.bob)])
-        group.write({'member_ids': [(3, self.bob.id)]})
-        self.assertNotIn(self.bob.partner_id, ch.channel_member_ids.partner_id)
-        self.assertNotIn('Club de lecture',
-                         [r['display_name'] for r in self._portal_rows(self.bob)])
-
-    def test_member_can_post_in_group_channel(self):
-        group = self._make_group('Vélo de nuit', [self.alice, self.bob])
-        msg = group.channel_id.with_user(self.alice).message_post(
+    def test_member_posts_and_marks_read_in_the_group(self):
+        msg = self.channel.with_user(self.bob).message_post(
             body='<p>Qui vient rouler ?</p>', message_type='comment',
             subtype_xmlid='mail.mt_comment')
         self.assertTrue(msg.id)
-        self.assertIn(msg, group.channel_id.message_ids)
+        self.assertIn(msg, self.channel.message_ids)
+        alice_member = self._member(self.alice)
+        self.assertGreaterEqual(alice_member.message_unread_counter, 1,
+                                "le message du groupe compte comme non lu")
+        alice_member._mark_as_read(msg.id)
+        self.assertEqual(alice_member.message_unread_counter, 0,
+                         "le marquage lu fonctionne sur une conversation de groupe")
 
-    def test_group_without_member_has_no_conversation(self):
-        """Un groupe vide ne crée pas de conversation : la liste ne montre rien."""
-        group = self.Group.with_user(self.env.ref('base.user_admin')).create({
-            'name': 'Groupe sans membre',
-        })
-        self.assertFalse(group.channel_id)
+
+@tagged('social_messaging_discuss', 'group_chats', 'post_install', '-at_install')
+class TestPortalRelationChats(HttpCase):
+    """Conversation d'une relation (social_relation) : listée pour ses membres, cachée
+    aux autres, et retirée à qui quitte la relation — même règle que l'API mobile."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        if 'social_relation.relation' not in cls.env:
+            raise unittest.SkipTest("social_relation n'est pas installé")
+        cls.alice = _make_user(cls.env, 'Rel Alice', 'rel_alice')
+        cls.bob = _make_user(cls.env, 'Rel Bob', 'rel_bob')
+        cls.carol = _make_user(cls.env, 'Rel Carol', 'rel_carol')
+        cls.outsider = _make_user(cls.env, 'Rel Outsider', 'rel_outsider')
+        cls.relation = cls.env['social_relation.relation'].with_user(cls.alice).action_create_relation(
+            "Les trois du parc")
+        cls.relation.with_user(cls.alice).action_invite(cls.bob)
+        cls.relation.with_user(cls.bob).action_accept()
+        cls.relation.with_user(cls.alice).action_invite(cls.carol)
+        # L'arrivée d'une troisième personne attend l'accord des membres déjà là.
+        cls.relation.member_ids.filtered(
+            lambda m: m.user_id == cls.carol).with_user(cls.bob).action_approve()
+        cls.relation.with_user(cls.carol).action_accept()
+        cls.channel = cls.relation.channel_id
+
+    def _my_messages(self, user):
+        self.authenticate(user.login, 'Test1234!')
+        resp = self.url_open('/my/messages')
+        self.assertEqual(resp.status_code, 200, "l'écran des messages doit s'ouvrir")
+        return resp.text
+
+    def test_relation_has_a_group_conversation(self):
+        self.assertTrue(self.channel, "une relation active a sa conversation")
+        self.assertEqual(self.channel.channel_type, 'group')
+        self.assertEqual(self.channel.name, "Les trois du parc")
+        self.assertEqual(
+            set(self.channel.channel_member_ids.partner_id.ids),
+            set((self.alice | self.bob | self.carol).partner_id.ids))
+
+    def test_relation_conversation_is_listed_for_its_members(self):
+        html = self._my_messages(self.carol)
+        self.assertIn("Les trois du parc", html)
+        self.assertIn('/discuss/channel/%s' % self.channel.id, html)
+
+    def test_relation_conversation_is_hidden_from_outsiders(self):
+        html = self._my_messages(self.outsider)
+        self.assertNotIn("Les trois du parc", html)
+
+    def test_outsider_gets_404_on_the_relation_thread(self):
+        self.authenticate(self.outsider.login, 'Test1234!')
+        resp = self.url_open('/discuss/channel/%s' % self.channel.id)
+        self.assertEqual(resp.status_code, 404)
+
+    def test_member_who_leaves_loses_the_conversation(self):
+        """Même règle que l'API mobile : quitter la relation retire de sa conversation."""
+        self.relation.with_user(self.carol).action_leave()
+        html = self._my_messages(self.carol)
+        self.assertNotIn("Les trois du parc", html)
+        # La session est encore celle de Carol : le fil doit être introuvable.
+        resp = self.url_open('/discuss/channel/%s' % self.channel.id)
+        self.assertEqual(resp.status_code, 404)
+        # Les autres membres gardent la conversation, avec le même canal.
+        html_alice = self._my_messages(self.alice)
+        self.assertIn("Les trois du parc", html_alice)
+        self.assertIn('/discuss/channel/%s' % self.channel.id, html_alice)
+        self.assertEqual(
+            set(self.channel.channel_member_ids.partner_id.ids),
+            set((self.alice | self.bob).partner_id.ids),
+            "seul le partant sort de la conversation")
+
+    def test_dissolved_relation_has_no_conversation(self):
+        """À deux membres, le départ de l'un dissout la relation : la conversation
+        n'a plus de membre, personne ne la voit plus (l'historique reste aux
+        administrateurs)."""
+        relation = self.env['social_relation.relation'].with_user(
+            self.alice).action_create_relation("Disons-nous adieu")
+        relation.with_user(self.alice).action_invite(self.outsider)
+        relation.with_user(self.outsider).action_accept()
+        channel = relation.channel_id
+        self.assertTrue(channel, "la relation à deux a sa conversation")
+        relation.with_user(self.outsider).action_leave()
+        self.assertEqual(relation.state, 'dissolved')
+        self.assertFalse(channel.channel_member_ids)
+        html = self._my_messages(self.alice)
+        self.assertNotIn("Disons-nous adieu", html)
