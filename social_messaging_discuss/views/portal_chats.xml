@@ -25,8 +25,8 @@
                 <t t-else="">
                     <div class="list-group shadow-sm">
                         <t t-foreach="chat_data" t-as="cd">
-                            <a t-attf-href="/discuss/channel/#{cd['channel'].id}" t-attf-class="list-group-item list-group-item-action py-3 px-3 #{'' if cd['unread'] == 0 else 'bg-light'}">
-                                <div class="d-flex align-items-center gap-3">
+                            <div t-attf-class="list-group-item py-3 px-3 #{'' if cd['unread'] == 0 else 'bg-light'}">
+                                <a t-attf-href="/discuss/channel/#{cd['channel'].id}" class="d-flex align-items-center gap-3 text-reset text-decoration-none">
                                     <!-- Avatar -->
                                     <div style="width:46px; height:46px; border-radius:50%; overflow:hidden; background:#e94560; flex-shrink:0;">
                                         <t t-if="cd.get('other_profile') and cd['other_profile'].profile_image">
@@ -64,8 +64,32 @@
                                             </t>
                                         </div>
                                     </div>
-                                </div>
-                            </a>
+                                </a>
+                                <!-- Pièces jointes du dernier message : vignette cliquable pour une photo
+                                     (nouvel onglet, pleine taille), carte nom + taille + téléchargement
+                                     pour un fichier. -->
+                                <t t-if="cd.get('attachments')">
+                                    <div class="o_smd_portal_attachments d-flex flex-wrap align-items-center gap-2 mt-2 ms-5">
+                                        <t t-foreach="cd['attachments']" t-as="att">
+                                            <a t-if="att['is_image']" t-att-href="att['url']" target="_blank" rel="noopener"
+                                               class="o_smd_portal_attachment_thumb d-block overflow-hidden"
+                                               style="width:56px; height:56px; border-radius:6px;"
+                                               t-att-title="att['name']" t-att-aria-label="att['name']">
+                                                <img t-att-src="att['thumb_url']" t-att-alt="att['name']"
+                                                     style="width:56px; height:56px; object-fit:cover;"/>
+                                            </a>
+                                            <a t-else="" t-att-href="att['download_url']"
+                                               class="o_smd_portal_attachment_card d-flex align-items-center gap-2 border rounded px-2 py-1 text-reset text-decoration-none"
+                                               style="font-size:0.8rem;" t-att-title="att['name']">
+                                                <span>📎</span>
+                                                <span class="text-truncate" style="max-width:170px;" t-out="att['name']"/>
+                                                <span class="text-muted text-nowrap" t-out="att['size']"/>
+                                                <span class="text-primary text-nowrap">Télécharger</span>
+                                            </a>
+                                        </t>
+                                    </div>
+                                </t>
+                            </div>
                         </t>
                     </div>
                 </t>

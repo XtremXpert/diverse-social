@@ -295,3 +295,29 @@ class TestMobileChat(HttpCase):
         listed = self.call('GET', f'/chats/{cid}/messages', self.a).json()['messages'][-1]
         self.assertEqual([(a['name'], a['is_image']) for a in listed['attachments']], [('site.png', True)])
         self.assertIsNone(listed['voice'])
+        # Et l'image du site s'ouvre dans le fil du portail, pour le membre de la conversation.
+        self.authenticate(self.a.login, self.a.login)
+        page = self.url_open('/my/messages/attachment/%s' % attachment.id)
+        self.assertEqual(page.status_code, 200, "l'image du site s'affiche dans le fil du portail")
+        self.assertEqual(page.headers['Content-Type'], 'image/png')
+
+    def test_image_from_the_app_shows_on_the_portal(self):
+        cid = self.open_chat(self.a, self.b).json()['chat']['id']
+        res = self.call('POST', f'/chats/{cid}/attachments', self.a,
+                        {'data': base64.b64encode(self._photo_with_gps()).decode(), 'name': 'app.jpg'})
+        attachment_id = res.json()['message']['attachments'][0]['id']
+        # Le membre B ouvre la photo envoyée de l'application par la route du portail.
+        self.authenticate(self.b.login, self.b.login)
+        page = self.url_open('/my/messages/attachment/%s' % attachment_id)
+        self.assertEqual(page.status_code, 200, "la photo de l'application s'affiche sur le portail")
+        self.assertEqual(page.headers['Content-Type'], 'image/jpeg')
+        thumb = self.url_open('/my/messages/attachment/%s?thumb=1' % attachment_id)
+        self.assertEqual(thumb.headers['Content-Type'], 'image/jpeg')
+        import io
+        from PIL import Image
+        with Image.open(io.BytesIO(thumb.content)) as image:
+            self.assertEqual(image.format, 'JPEG')
+            self.assertLessEqual(max(image.size), 512)
+        # Un membre qui n'est pas de la conversation n'y a pas accès (404).
+        self.authenticate(self.c.login, self.c.login)
+        self.assertEqual(self.url_open('/my/messages/attachment/%s' % attachment_id).status_code, 404)

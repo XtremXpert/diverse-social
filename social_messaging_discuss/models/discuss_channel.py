@@ -1,5 +1,18 @@
-from odoo import models, _
-from odoo.exceptions import UserError
+import os
+
+from odoo import api, models, _
+from odoo.exceptions import AccessError, UserError
+from odoo.tools import plaintext2html
+from odoo.tools.mimetypes import guess_mimetype
+
+from .ir_attachment import (
+    CLEANED_IMAGES, FORBIDDEN_EXTENSIONS, FORBIDDEN_MIMETYPES, MAX_FILE_BYTES,
+)
+
+# Types de conversations dont les pièces jointes sont servies aux membres par le portail
+# (mêmes types que la messagerie mobile : chat à deux, groupe, canal Discuss).
+SMD_ATTACHMENT_TYPES = ('chat', 'group', 'channel')
+MAX_BODY = 4000
 
 
 class DiscussChannel(models.Model):
@@ -172,3 +185,83 @@ class DiscussChannel(models.Model):
                         "de vos groupes et cercles, ou à une personne disponible "
                         "maintenant. Envoyez d'abord une demande de connexion."))
         return super()._get_or_create_chat(partners_to)
+
+    # ── Pièces jointes : qui voit quoi (portail, Discuss et application mobile) ─
+    #
+    # Une pièce jointe de conversation n'est jamais servie par /web/image ni /web/content : un
+    # canal privé n'ouvre pas son dossier au membre du portail, et un tiers ne doit pas l'obtenir
+    # en devinant un identifiant. Une route du portail la sert, après avoir vérifié l'appartenance
+    # au canal de la pièce jointe — la même vérification pour l'application mobile.
+
+    def _smd_check_member(self, user):
+        """Le canal, en sudo, si ``user`` en est membre ; AccessError sinon (jamais sur un sudo)."""
+        self.ensure_one()
+        channel = self.sudo()
+        if user._is_public() or user.partner_id not in channel.channel_member_ids.partner_id:
+            raise AccessError(_("Conversation introuvable."))
+        return channel
+
+    @api.model
+    def _smd_attachment_allowed(self, user, attachment_id):
+        """``(canal, pièce jointe)`` si ``user`` peut voir cette pièce jointe de conversation,
+        sinon une paire vide.
+
+        L'appartenance est toujours vérifiée sur ``user`` : membre du canal de la pièce jointe,
+        et pièce jointe réellement attachée à un message de ce canal (ni pièce jointe orpheline,
+        ni pièce jointe d'un autre modèle).
+        """
+        Attachment = self.env['ir.attachment'].sudo()
+        try:
+            attachment = Attachment.browse(int(attachment_id or 0)).exists()
+        except (TypeError, ValueError):
+            return self.browse(), Attachment.browse()
+        if attachment and attachment.res_model == 'discuss.channel' and attachment.res_id:
+            channel = self.sudo().browse(attachment.res_id).exists()
+            if (channel and channel.channel_type in SMD_ATTACHMENT_TYPES
+                    and not user._is_public()
+                    and user.partner_id in channel.channel_member_ids.partner_id
+                    and self.env['mail.message'].sudo().search_count([
+                        ('model', '=', 'discuss.channel'), ('res_id', '=', channel.id),
+                        ('attachment_ids', 'in', attachment.ids)], limit=1)):
+                return channel, attachment
+        return self.browse(), Attachment.browse()
+
+    def _smd_attachment(self, user, attachment_id, thumb=False):
+        """Contenu d'une pièce jointe de cette conversation : ``(données, type)``.
+
+        AccessError si ``user`` n'est pas membre du canal, si la pièce jointe appartient à une
+        autre conversation ou si elle n'est jointe à aucun message. ``thumb`` : miniature JPEG de
+        512 px au plus pour une image.
+        """
+        self.ensure_one()
+        channel, attachment = self._smd_attachment_allowed(user, attachment_id)
+        if not attachment or channel != self.sudo():
+            raise AccessError(_("Pièce jointe introuvable."))
+        return attachment._smd_content(thumb=thumb)
+
+    def _smd_post_file(self, user, name, data, body=None):
+        """Envoie une photo ou un fichier au nom de ``user``, avec une légende facultative.
+
+        Le type vient du contenu (jamais du nom ni de l'appareil) ; une photo est réenregistrée
+        sans métadonnées ; les formats qui s'exécutent dans la page sont refusés. Le contrôle de
+        blocage s'applique : le message est publié avec l'utilisateur courant.
+        """
+        channel = self._smd_check_member(user)
+        if not data:
+            raise UserError(_("Fichier vide."))
+        if len(data) > MAX_FILE_BYTES:
+            raise UserError(_("Fichier trop lourd (%(max)s Mo au plus).", max=MAX_FILE_BYTES // (1024 * 1024)))
+        name = os.path.basename((name or '').strip())[:120] or _("Fichier")
+        mimetype = guess_mimetype(data, default='application/octet-stream')
+        if mimetype in FORBIDDEN_MIMETYPES or os.path.splitext(name)[1].lower() in FORBIDDEN_EXTENSIONS:
+            raise UserError(_("Ce type de fichier n'est pas accepté."))
+        if mimetype in CLEANED_IMAGES:
+            data = self.env['ir.attachment']._smd_clean_image(data, CLEANED_IMAGES[mimetype])
+        body = (body or '').strip()
+        if len(body) > MAX_BODY:
+            raise UserError(_("Message trop long (%(max)s caractères au plus).", max=MAX_BODY))
+        message = channel.with_user(user).sudo().message_post(
+            body=plaintext2html(body) if body else '', message_type='comment',
+            subtype_xmlid='mail.mt_comment', attachments=[(name, data)])
+        message.sudo().attachment_ids.mimetype = mimetype
+        return message

@@ -1,7 +1,9 @@
 from odoo import http
 from odoo.http import request
-from odoo.exceptions import AccessDenied
+from odoo.http.stream import content_disposition
+from odoo.exceptions import AccessDenied, AccessError
 from odoo.tools import html2plaintext
+from odoo.tools.misc import human_size
 
 
 class DiscussChatsPortal(http.Controller):
@@ -71,6 +73,7 @@ class DiscussChatsPortal(http.Controller):
                 'other_user': other_user,
                 'other_profile': other_profile,
                 'preview': preview,
+                'attachments': self._last_message_attachments(ch, last_msg),
                 'last_date': last_msg.date if last_msg else False,
                 'unread': self_member.message_unread_counter if self_member else 0,
             })
@@ -78,6 +81,58 @@ class DiscussChatsPortal(http.Controller):
             'chat_data': chat_data,
             'page_name': 'chats',
         })
+
+    def _last_message_attachments(self, channel, last_msg):
+        """Pièces jointes du dernier message, pour la vignette et la carte de fichier du portail.
+
+        Seulement celles réellement attachées à un message du canal (même règle que la route
+        qui les sert) : le portail n'annonce jamais un lien qui répondrait 404.
+        """
+        if not last_msg:
+            return []
+        rows = []
+        for att in last_msg.sudo().attachment_ids:
+            url = att._smd_store_attachment_url()
+            if not url or att.res_id != channel.id:
+                continue
+            rows.append({
+                'id': att.id,
+                'name': att.name or 'Fichier',
+                'is_image': att._smd_is_image(),
+                'size': human_size(att.file_size or 0) or '',
+                'url': url,
+                'thumb_url': att._smd_store_attachment_thumb_url() or url,
+                'download_url': url + '?download=1',
+            })
+        return rows
+
+    @http.route('/my/messages/attachment/<int:attachment_id>', type='http', auth='user', sitemap=False)
+    def attachment(self, attachment_id, thumb=None, download=None, **kw):
+        """Pièce jointe d'une conversation dont le membre connecté fait partie.
+
+        Jamais /web/image : la pièce jointe d'un canal privé n'est servie qu'à ses membres —
+        404 pour tout autre utilisateur, membre d'une autre conversation compris.
+        ``?thumb=1`` : miniature d'une image ; ``?download=1`` : fichier à enregistrer.
+        """
+        user = request.env.user
+        channel, attachment = request.env['discuss.channel']._smd_attachment_allowed(user, attachment_id)
+        if not channel:
+            raise request.not_found()
+        try:
+            data, mimetype = channel._smd_attachment(
+                user, attachment.id, thumb=str(thumb or '').lower() in ('1', 'true'))
+        except AccessError:
+            raise request.not_found() from None
+        # Un SVG, une page ou un script part toujours en téléchargement, jamais dans la page.
+        inline = mimetype != 'application/octet-stream' and str(download or '').lower() not in ('1', 'true')
+        return request.make_response(data, headers=[
+            ('Content-Type', mimetype),
+            ('Content-Length', str(len(data))),
+            ('Content-Disposition', content_disposition(
+                attachment.name or 'fichier', disposition_type='inline' if inline else 'attachment')),
+            ('Cache-Control', 'private, max-age=86400'),
+            ('X-Content-Type-Options', 'nosniff'),
+        ])
 
     @http.route(['/discuss-message/<int:user_id>'], type='http', auth='user', website=True)
     def discuss_message_start(self, user_id, **kw):

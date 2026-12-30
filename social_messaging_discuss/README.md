@@ -17,6 +17,23 @@ Un membre ne peut ouvrir une nouvelle conversation qu'avec une connexion accept�
 
 Dans **Paramètres → Discuss**, l'option « Utilisateurs internes : écrire à tout membre » (`social_messaging_discuss.internal_bypass`) permet aux employés d'écrire à tout membre. Le blocage reste appliqué.
 
+## Photos et fichiers
+
+Une conversation porte des photos et des fichiers, envoyés par l'application (`social_mobile_chat`) comme par
+le composeur de Discuss sur le site. Ils s'affichent dans le fil : **vignette cliquable** pour une image
+(ouverture en grand dans le lecteur de Discuss, ou dans un nouvel onglet depuis la liste du portail), **carte**
+avec le nom, la taille et un lien de téléchargement pour les autres fichiers.
+
+Tout passe par la route `/my/messages/attachment/<id>` (paramètres `?thumb=1` — miniature JPEG de 512 px au plus —
+et `?download=1`), qui vérifie que le membre connecté appartient au canal de la pièce jointe : **404** pour un
+autre membre, pour une pièce jointe orpheline et pour un autre modèle. Jamais `/web/image` : un canal privé
+n'ouvre pas son dossier à un membre du portail. Un SVG, un HTML, un XML ou un JavaScript déposé par le site part
+en `application/octet-stream` avec `Content-Disposition: attachment` — jamais affiché dans la page. Le client
+Discuss (OWL) reçoit l'URL du portail dans les champs `smd_url` / `smd_thumb_url` de la pièce jointe.
+
+La politique (formats acceptés, photo réenregistrée sans EXIF, miniature, contrôle d'appartenance) est ici et
+seule : `social_mobile_chat` l'appelle, elle n'est plus dupliquée.
+
 ## Accès et limites
 
 - Le blocage `social_safety` empêche d'ouvrir une conversation et d'envoyer un message, même par la route native de Discuss. Les messages système ne sont pas bloqués.
