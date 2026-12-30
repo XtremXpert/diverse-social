@@ -50,3 +50,8 @@ photo (JPEG, PNG, WebP) est redressée d'après son orientation EXIF, réduite �
 métadonnées** : une photo de téléphone porte sa position GPS exacte, alors que l'application ne montre jamais
 qu'une zone d'environ 2 km. SVG, HTML, JavaScript et XML sont refusés : ouverts dans Discuss, ils exécuteraient du
 code chez les autres membres (l'envoi se fait en sudo, le garde-fou SVG d'Odoo ne joue pas).
+
+Cette politique (formats, réécriture des photos, miniature de 512 px, contrôle d'appartenance au canal) vit
+désormais dans `social_messaging_discuss` (`models/ir_attachment.py`, `models/discuss_channel.py`) : le portail
+sert les mêmes pièces jointes par `/my/messages/attachment/<id>` avec les mêmes règles. Ce module n'en garde que
+les enveloppes `_mobile_*` (payload, non-lus, marquage lu).
