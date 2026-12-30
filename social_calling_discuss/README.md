@@ -24,7 +24,7 @@ Ce qui garantit le branchement, dans Odoo 20.0.0 (chemins sous `addons/`) :
 
 **Version à surveiller : Odoo 20.0.** À chaque montée de version d'Odoo, revérifier au navigateur (compte portail, `/discuss/channel/<id>`, « Répondre ») ces quatre points avant de conclure : `rtcService.dependencies` (`rtc_service.js` l. 2966), `Rtc.start()` (l. 560-565), le service `mail.core.public.web` (`mail_core_public_web_service.js`), et `legacy_service_starter.js` — ce dernier est explicitement temporaire dans Odoo 20 (migration OWL 3) et son remplacement changera l'ordre de démarrage des services.
 
-Reste à traiter à part : `static/src/js/call_end_alone.js` est encore déclaré dans `web.assets_frontend` alors qu'il importe lui aussi `@mail/discuss/call/common/rtc_service` : sur le site il ne se charge pas (même erreur console) et sur la page Discuss publique, servie par `mail.assets_public`, il n'est pas inclus.
+`static/src/js/call_end_alone.js` importe lui aussi `@mail/discuss/call/common/rtc_service` : il vit donc dans les paquets qui portent le client Discuss, `mail.assets_public` (page d'appel du portail, `/discuss/channel/<id>`) et `web.assets_backend` (webclient interne) — jamais dans `web.assets_frontend`, où son import ne se résout pas (déplacement en 20.0.1.4.0). Vérifié au navigateur (Odoo 20.0.0, comptes portail) : la page d'appel charge le service `social_calling_discuss.call_end_alone`, et `/my/chats` ne produit plus d'erreur « modules … have not been defined: [@mail/discuss/call/common/rtc_service] ». `tests/test_assets.py` garde les trois déclarations.
 
 ## Fin de l'appel quand il ne reste qu'une personne
 
@@ -33,8 +33,8 @@ Odoo laisse la dernière personne seule dans l'appel jusqu'à ce qu'elle raccroc
 - L'historique d'appel (`discuss.call.history`) retient les membres impliqués : ceux qui ont rejoint l'appel et ceux qui y ont été invités.
 - Au départ de quelqu'un (raccrocher, session expirée au bout de 75 s sans nouvelles, invitation refusée ou annulée), s'il ne reste qu'une session et plus aucune invitation, le serveur ferme cette session. Ça vaut pour le site, le portail et l'application mobile.
 - Rien n'est vérifié pendant qu'un membre rejoint l'appel : répondre, ou reprendre l'appel sur un autre appareil, ferme un instant une invitation ou une session sans que personne soit parti.
-- Le site affiche « Appel terminé : il ne restait que vous. » au lieu de l'avertissement d'Odoo (« Disconnected from the call by the server »), grâce au message `social_calling_discuss/ended_alone` envoyé juste avant.
-- Au-delà de deux personnes impliquées (appel de groupe), le serveur ne raccroche pas : il demande à la dernière personne si elle reste (`social_calling_discuss/alone`, avec un délai de 30 s). Le site affiche « Vous êtes seul dans l'appel » avec **Raccrocher** et **Rester**, et raccroche sans réponse au bout du délai, sauf si quelqu'un est revenu. L'application mobile reçoit la même question par l'état de l'appel (`alone_prompt`, `alone_timeout`, `involved_count`, ajoutés par `social_mobile_call`).
+- La page d'appel (`/discuss/channel/<id>`, portail comme webclient) affiche « Appel terminé : il ne restait que vous. » au lieu de l'avertissement d'Odoo (« Disconnected from the call by the server »), grâce au message `social_calling_discuss/ended_alone` envoyé juste avant. Odoo 20 retire la session du store (`mail.record/insert`) avant de livrer ce message, dans un autre lot de bus (10 à 30 ms d'écart mesuré) : `notifyServerDisconnect` attend `ENDED_ALONE_GRACE_MS` (1 s) avant de choisir entre les deux messages.
+- Au-delà de deux personnes impliquées (appel de groupe), le serveur ne raccroche pas : il demande à la dernière personne si elle reste (`social_calling_discuss/alone`, avec un délai de 30 s). La page d'appel affiche « Vous êtes seul dans l'appel » avec **Raccrocher** et **Rester**, et raccroche sans réponse au bout du délai, sauf si quelqu'un est revenu. L'application mobile reçoit la même question par l'état de l'appel (`alone_prompt`, `alone_timeout`, `involved_count`, ajoutés par `social_mobile_call`).
 
 ## Configuration
 
@@ -50,4 +50,4 @@ Le module ne configure aucun serveur ICE. Les anciens serveurs STUN et TURN vers
 
 ## Dépendances et tests
 
-Dépend de `social_calling` (service d'appel entrant, bus), `mail` et `club_social_profile`. `tests/test_call_end_alone.py` couvre la fin de l'appel à deux (raccrocher, refuser, session expirée), la réponse et le changement d'appareil qui ne coupent rien, et l'appel de groupe (question posée à la dernière personne).
+Dépend de `social_calling` (service d'appel entrant, bus), `mail` et `club_social_profile`. `tests/test_call_end_alone.py` couvre la fin de l'appel à deux (raccrocher, refuser, session expirée), la réponse et le changement d'appareil qui ne coupent rien, et l'appel de groupe (question posée à la dernière personne). `tests/test_assets.py` vérifie que `call_end_alone.js` est dans `mail.assets_public` et `web.assets_backend` (avec `rtc_service.js`), et hors de `web.assets_frontend`.

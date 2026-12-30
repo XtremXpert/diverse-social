@@ -9,6 +9,12 @@
  *   (`social_calling_discuss/ended_alone`) : on affiche alors un message simple.
  * - Appel de groupe : le serveur demande si on reste (`social_calling_discuss/alone`). Sans
  *   réponse, l'appel se termine après le délai donné, sauf si quelqu'un est revenu.
+ *
+ * Odoo 20 ne livre pas `ended_alone` dans le même lot de bus que le retrait de la session
+ * dans le store (`mail.record/insert`), et c'est le retrait, la plupart du temps, qui part le
+ * premier : `notifyServerDisconnect` est donc appelé avant que le message ne soit arrivé. On
+ * laisse au message un court délai (`ENDED_ALONE_GRACE_MS`) avant de trancher, au lieu de
+ * regarder une seule fois.
  */
 
 import { Rtc } from "@mail/discuss/call/common/rtc_service";
@@ -16,6 +22,9 @@ import { ConfirmationDialog } from "@web/core/confirmation_dialog/confirmation_d
 import { _t } from "@web/core/l10n/translation";
 import { registry } from "@web/core/registry";
 import { patch } from "@web/core/utils/patch";
+
+// Mesuré sur Odoo 20.0.0 : le message arrive 10 à 30 ms après le retrait de la session.
+const ENDED_ALONE_GRACE_MS = 1000;
 
 const endedAlone = new Set();
 
@@ -77,10 +86,20 @@ registry.category("services").add("social_calling_discuss.call_end_alone", {
 
 patch(Rtc.prototype, {
     notifyServerDisconnect() {
-        if (endedAlone.delete(this.localSession?.id)) {
-            this.notification?.add(_t("Appel terminé : il ne restait que vous."), { type: "info" });
-            return;
+        const sessionId = this.localSession?.id;
+        if (!sessionId) {
+            return super.notifyServerDisconnect(...arguments);
         }
-        return super.notifyServerDisconnect(...arguments);
+        // Le message du serveur peut encore être en route (voir l'en-tête) : on attend
+        // avant de choisir entre le message simple et l'avertissement d'Odoo.
+        setTimeout(() => {
+            if (endedAlone.delete(sessionId)) {
+                this.notification?.add(_t("Appel terminé : il ne restait que vous."), {
+                    type: "info",
+                });
+            } else {
+                super.notifyServerDisconnect(...arguments);
+            }
+        }, ENDED_ALONE_GRACE_MS);
     },
 });
