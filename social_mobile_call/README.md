@@ -1,6 +1,7 @@
 # Social Mobile Call
 
-Appels audio de l'application mobile, par-dessus les appels Discuss et le SFU d'Odoo.
+Appels audio de l'application mobile, par-dessus les appels Discuss et le SFU d'Odoo. Les mêmes routes de
+négociation servent l'appel vidéo depuis la messagerie du portail (`/my/messages`).
 
 ## Règles
 
@@ -48,8 +49,51 @@ Avec `server`, l'application ouvre un WebSocket vers le SFU (`url` en `wss://`),
 `{"channelUUID": channel_uuid, "jwt": token}`, puis suit le protocole du client du SFU d'Odoo
 ([odoo/sfu](https://github.com/odoo/sfu), `src/client.ts`).
 
+## Route portail (`/my/messages/<id>/call/*`)
+
+La messagerie du portail n'ouvre pas le client Discuss : le même appel s'y tient par des routes JSON qui
+réutilisent telles quelles les méthodes `_mobile_call_*` — même appartenance au canal, même blocage, même SFU,
+mêmes codes et enveloppes d'erreur. Session portail (`auth='user'`, `website=True`), **CSRF activé** :
+
+| Méthode | Chemin | Corps | Réponse |
+|---|---|---|---|
+| `GET` | `/my/messages/<id>/call` | | `{"call"}` |
+| `POST` | `/my/messages/<id>/call/join` | | `{"session_id", "server": {"url", "channel_uuid", "token"}, "ice_servers", "call"}` |
+| `POST` | `/my/messages/<id>/call/ping` | `{"session_id"}` | `{"call"}` ; `410 call_ended` |
+| `POST` | `/my/messages/<id>/call/mute` | `{"session_id", "muted"}` | `{"call"}` ; `410 call_ended` |
+| `POST` | `/my/messages/<id>/call/leave` | `{"session_id"}` | `{"call"}` |
+| `POST` | `/my/messages/<id>/call/decline` | | `{"call"}` |
+
+Ces routes sont servies par `controllers/portal_call.py` (`SocialPortalCall`). Le jeton CSRF s'envoie dans la
+requête (`?csrf_token=…`) ou dans un corps de formulaire : le dispatcheur d'Odoo ne lit pas de jeton dans un corps
+JSON. Sans jeton, `400`.
+
+```js
+fetch(`/my/messages/${id}/call/mute?csrf_token=${encodeURIComponent(token)}`, {
+  method: 'POST', credentials: 'same-origin',
+  headers: {'Content-Type': 'application/json'},
+  body: JSON.stringify({session_id: sid, muted: true}),
+});
+```
+
+Erreurs, identiques à l'API mobile : `404 {"error": {"code": "not_found", "message": …}}` pour un canal inconnu
+**ou** dont on n'est pas membre (jamais distingué, aucune donnée du canal) ; `403 refused` (blocage, conversation
+en lecture seule) ; `410 call_ended` ; `503 call_unavailable`.
+
+Un `join` qui démarre réellement l'appel (aucune session avant) publie sur le partenaire de chaque **autre** membre
+le bus `social_calling/incoming_call` : `{"session_id": "discuss-<id>", "caller_name": <pseudonyme>, "call_type":
+"video", "room_url": "/my/messages?call=<id>", "provider": "portal", "channel_id": <id>}` — même forme que
+`/discuss-call`, lue par `social_calling/static/src/js/incoming_call.js`. Rejoindre un appel déjà en cours ne renvoie
+rien sur le bus. Le contexte `mobile_call_actor_uid` de `_mobile_call_join` vaut aussi pour ces routes : l'iPhone
+qui vient de répondre ne reçoit pas de notification VoIP « end ».
+
+Le blocage est gardé au modèle par `discuss.channel.member._rtc_join_call` (module `social_messaging_discuss`) :
+il vaut pour ces routes, pour l'API mobile, pour `/mail/rtc/channel/join_call` et pour l'écran Discuss.
+
 ## Tests
 
 Le SFU est simulé (`/v1/channel`). Les tests couvrent le jeton, la sonnerie, l'arrivée d'un participant par le site
 (qui reste sur le SFU), le maintien, le micro coupé, la fin d'appel (`410`), le refus, le blocage et le SFU absent ou
-injoignable.
+injoignable. `tests/test_portal_call.py` couvre les routes portail (négociation, non-membre indistinguable du canal
+absent, blocage dans les deux sens, SFU absent ou injoignable sans session orpheline, CSRF, sonnerie du portail vers
+l'autre membre seulement, et absence de « end » vers l'iPhone qui répond).
