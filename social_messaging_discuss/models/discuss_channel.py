@@ -1,17 +1,12 @@
-import os
-
 from odoo import api, models, _
 from odoo.exceptions import AccessError, UserError
 from odoo.tools import plaintext2html
-from odoo.tools.mimetypes import guess_mimetype
 
-from .ir_attachment import (
-    CLEANED_IMAGES, FORBIDDEN_EXTENSIONS, FORBIDDEN_MIMETYPES, MAX_FILE_BYTES,
-)
-
-# Types de conversations dont les pièces jointes sont servies aux membres par le portail
-# (mêmes types que la messagerie mobile : chat à deux, groupe, canal Discuss).
+# Types de conversations du réseau (les canaux d'équipe et le clavardage en direct restent ceux
+# d'Odoo). Les pièces jointes y sont servies aux membres par le portail et la politique de
+# fichiers s'applique aux envois des membres non internes.
 SMD_ATTACHMENT_TYPES = ('chat', 'group', 'channel')
+SMD_CONVERSATION_TYPES = ('chat', 'group')
 MAX_BODY = 4000
 
 
@@ -239,24 +234,82 @@ class DiscussChannel(models.Model):
             raise AccessError(_("Pièce jointe introuvable."))
         return attachment._smd_content(thumb=thumb)
 
+    # ── Politique de fichiers à l'envoi (portail, Discuss natif, application mobile) ──
+
+    def _smd_file_policy_applies(self):
+        """Vraie si l'envoi courant passe par la politique de fichiers du réseau : un membre non
+        interne (portail) qui écrit dans une conversation — chat à deux ou groupe. Les envois des
+        utilisateurs internes (backoffice Discuss) et des canaux qui ne sont pas des conversations
+        (canal d'équipe, clavardage en direct) restent ceux d'Odoo."""
+        self.ensure_one()
+        user = self.env.user
+        return (self.channel_type in SMD_CONVERSATION_TYPES
+                and not user._is_public() and not user._is_internal())
+
+    def _process_attachments_for_post(self, attachments, attachment_ids, message_values):
+        # Tout message de conversation passe ici : le composeur OWL du portail (après
+        # /mail/attachment/upload), l'application mobile et le clavier d'API. Les pièces jointes
+        # déjà en attente du membre sont contrôlées ici aussi : un client peut téléverser un
+        # fichier hors conversation puis tenter de le rattacher à un message.
+        if self and all(channel._smd_file_policy_applies() for channel in self):
+            attachments, attachment_ids = self._smd_check_posted_files(attachments, attachment_ids)
+        return super()._process_attachments_for_post(attachments, attachment_ids, message_values)
+
+    def _smd_check_posted_files(self, attachments, attachment_ids):
+        """Applique la politique unique aux pièces jointes d'un message (``(attachments, attachment_ids)``).
+
+        Les photos en attente sont réécrites sans métadonnées et leur type est remis sur celui du
+        contenu (Odoo le déduit du nom du fichier). Une pièce jointe refusée n'est jamais liée au
+        message : l'envoi échoue avec un message clair et elle est supprimée pour de bon.
+        """
+        Attachment = self.env['ir.attachment'].sudo()
+        if attachment_ids:
+            # Même filtre qu'Odoo juste après, pour un membre : seules ses propres pièces
+            # jointes en attente seront liées — celles d'un tiers sont ignorées, on n'y touche pas.
+            pending = Attachment.browse(attachment_ids).filtered(
+                lambda a: (a.res_model in ('mail.compose.message', 'mail.scheduled.message')
+                           and a.create_uid.id == self.env.uid))
+            refused = Attachment.browse()
+            reasons = []
+            for attachment in pending:
+                raw = bytes(attachment.raw or b'')
+                try:
+                    _name, data, mimetype = Attachment._smd_check_file(
+                        attachment.name, raw, mimetype=attachment.mimetype)
+                except UserError as e:
+                    refused |= attachment
+                    reasons.append(str(e))
+                    continue
+                if data != raw:
+                    attachment.write({'raw': data})
+                if mimetype != attachment.mimetype:
+                    attachment.write({'mimetype': mimetype})
+            if refused:
+                self.env.cr.postrollback.add(
+                    lambda ids=refused.ids: Attachment._smd_delete_after_rollback(ids))
+                raise UserError(' '.join(reasons))
+        if attachments:
+            checked = []
+            for item in attachments:
+                if not item or len(item) < 2 or not isinstance(item[1], bytes):
+                    checked.append(item)
+                    continue
+                # Format de la méthode d'Odoo : (nom, contenu) ou (nom, contenu, infos).
+                name, data, _mimetype = Attachment._smd_check_file(item[0], item[1])
+                checked.append((name, data, *item[2:]))
+            attachments = checked
+        return attachments, attachment_ids
+
     def _smd_post_file(self, user, name, data, body=None):
         """Envoie une photo ou un fichier au nom de ``user``, avec une légende facultative.
 
         Le type vient du contenu (jamais du nom ni de l'appareil) ; une photo est réenregistrée
-        sans métadonnées ; les formats qui s'exécutent dans la page sont refusés. Le contrôle de
-        blocage s'applique : le message est publié avec l'utilisateur courant.
+        sans métadonnées ; les formats qui s'exécutent dans la page sont refusés — politique
+        unique de ``ir.attachment._smd_check_file``. Le contrôle de blocage s'applique : le
+        message est publié avec l'utilisateur courant.
         """
         channel = self._smd_check_member(user)
-        if not data:
-            raise UserError(_("Fichier vide."))
-        if len(data) > MAX_FILE_BYTES:
-            raise UserError(_("Fichier trop lourd (%(max)s Mo au plus).", max=MAX_FILE_BYTES // (1024 * 1024)))
-        name = os.path.basename((name or '').strip())[:120] or _("Fichier")
-        mimetype = guess_mimetype(data, default='application/octet-stream')
-        if mimetype in FORBIDDEN_MIMETYPES or os.path.splitext(name)[1].lower() in FORBIDDEN_EXTENSIONS:
-            raise UserError(_("Ce type de fichier n'est pas accepté."))
-        if mimetype in CLEANED_IMAGES:
-            data = self.env['ir.attachment']._smd_clean_image(data, CLEANED_IMAGES[mimetype])
+        name, data, mimetype = self.env['ir.attachment']._smd_check_file(name, data)
         body = (body or '').strip()
         if len(body) > MAX_BODY:
             raise UserError(_("Message trop long (%(max)s caractères au plus).", max=MAX_BODY))

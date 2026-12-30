@@ -5,11 +5,13 @@ Le module ``social_mobile_chat`` (API de l'application) ne définit plus sa prop
 appelle celle-ci, comme le portail et le client Discuss.
 """
 import io
+import os
 
 from PIL import Image, ImageOps
 
 from odoo import _, api, models
 from odoo.exceptions import UserError
+from odoo.tools.mimetypes import guess_mimetype
 
 # Pièce jointe envoyée dans une conversation (photo, document).
 MAX_FILE_BYTES = 15 * 1024 * 1024
@@ -62,6 +64,51 @@ class IrAttachment(models.Model):
         return data, mimetype
 
     @api.model
+    def _smd_image_needs_cleaning(self, data):
+        """Vraie si la photo porte encore des métadonnées (EXIF, XMP, commentaire) ou dépasse la
+        taille permise. Une photo déjà conforme n'est pas réencodée : le contrôle passe plusieurs
+        fois (téléversement, envoi, application) et deux réencodages dégradent l'image."""
+        try:
+            with Image.open(io.BytesIO(data)) as image:
+                if max(image.size) > MAX_IMAGE_SIDE:
+                    return True
+                if image.getexif():
+                    return True
+                return any(key in image.info for key in ('exif', 'xmp', 'XML:com.adobe.xmp', 'comment'))
+        except (OSError, ValueError, Image.DecompressionBombError):
+            return True  # illisible : la réécriture lèvera « illisible » et le fichier sera refusé
+
+    @api.model
+    def _smd_check_file(self, name, data, mimetype=None):
+        """La politique unique des pièces jointes d'une conversation (portail, Discuss, application).
+
+        ``(nom, données, type)`` : nom sans chemin, données réécrites sans métadonnées pour une
+        photo, type déduit du contenu — jamais du nom ni de ce que le client annonce. Lève
+        ``UserError`` avec un message lisible si le fichier est refusé.
+        """
+        name = os.path.basename((name or '').strip())[:120] or _("Fichier")
+        if not data:
+            raise UserError(_("Fichier vide."))
+        if len(data) > MAX_FILE_BYTES:
+            raise UserError(_(
+                "Le fichier « %(name)s » est trop lourd (%(max)s Mo au plus).",
+                name=name, max=MAX_FILE_BYTES // (1024 * 1024)))
+        guessed = guess_mimetype(data, default='application/octet-stream')
+        if (guessed in FORBIDDEN_MIMETYPES or mimetype in FORBIDDEN_MIMETYPES
+                or os.path.splitext(name)[1].lower() in FORBIDDEN_EXTENSIONS):
+            raise UserError(_(
+                "Le fichier « %(name)s » n'est pas accepté : les images SVG, pages HTML et "
+                "scripts ne peuvent pas être envoyés. Envoyez une photo (JPEG, PNG, WebP) ou "
+                "un document.", name=name))
+        if guessed in CLEANED_IMAGES and self._smd_image_needs_cleaning(data):
+            try:
+                data = self._smd_clean_image(data, CLEANED_IMAGES[guessed])
+            except UserError as e:
+                raise UserError(_(
+                    "Le fichier « %(name)s » est illisible comme image.", name=name)) from e
+        return name, data, guessed
+
+    @api.model
     def _smd_clean_image(self, data, image_format):
         """Photo redressée (orientation EXIF), réduite à 4096 px, réenregistrée sans métadonnées."""
         try:
@@ -76,6 +123,18 @@ class IrAttachment(models.Model):
                 return out.getvalue()
         except (OSError, ValueError, Image.DecompressionBombError) as e:
             raise UserError(_("Image illisible.")) from e
+
+    @api.model
+    def _smd_delete_after_rollback(self, attachment_ids):
+        """Supprime pour de bon des pièces jointes refusées, dans un curseur neuf.
+
+        Appelée au moment où la transaction qui a refusé l'envoi est annulée : un ``unlink`` fait
+        dans cette transaction serait annulé avec elle (la ligne reviendrait), donc on repasse
+        après le rollback — même mécanique que le journal des appareils d'Odoo. Le fichier du
+        filestore part avec la ligne.
+        """
+        with self.env.registry.cursor() as cr:
+            self.env(cr=cr)['ir.attachment'].sudo().browse(attachment_ids).exists().unlink()
 
     # ── URLs du portail, pour le client Discuss (OWL) ────────────────────────
     # Jamais /web/image : la pièce jointe d'un canal privé n'est servie qu'au membre de la
