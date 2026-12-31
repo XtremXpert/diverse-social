@@ -97,9 +97,13 @@ patch(Rtc.prototype, {
                 this.notification?.add(_t("Appel terminé : il ne restait que vous."), {
                     type: "info",
                 });
-            } else {
-                super.notifyServerDisconnect(...arguments);
+                return;
             }
+            if (this.localSession?.id && this.localSession.id !== sessionId) {
+                // Un autre appel a commencé dans l'intervalle : l'avertissement est périmé.
+                return;
+            }
+            super.notifyServerDisconnect(...arguments);
         }, ENDED_ALONE_GRACE_MS);
     },
 });

@@ -55,7 +55,12 @@ class TestCallEndAloneBundle(TransactionCase):
         sans attente, le patch tranche trop tôt et affiche l'avertissement d'Odoo.
         """
         js = (MODULE_DIR / 'static/src/js/call_end_alone.js').read_text()
-        self.assertIn('ENDED_ALONE_GRACE_MS = 1000', js, "la grâce est de 1 seconde")
+        self.assertRegex(js, r'ENDED_ALONE_GRACE_MS\s*=\s*1_?000\s*;',
+                         "la grâce est de 1 seconde")
+        self.assertIn('patch(Rtc.prototype', js, "le patch porte sur Rtc.prototype")
         patch_body = js.split('patch(Rtc.prototype', 1)[1]
         self.assertIn('setTimeout', patch_body, "la décision est différée, pas immédiate")
-        self.assertIn('ENDED_ALONE_GRACE_MS', patch_body)
+        deferred = patch_body.split('setTimeout', 1)[1]
+        self.assertIn('endedAlone.delete(sessionId)', deferred,
+                      "le message du serveur est regardé au bout de la grâce, pas avant")
+        self.assertIn('ENDED_ALONE_GRACE_MS', deferred)
