@@ -1,6 +1,6 @@
 {
     'name': 'Social Mobile',
-    'version': '20.0.1.3.0',
+    'version': '20.0.1.4.0',
     'category': 'Social',
     'summary': "API de l'application mobile : inscription par QR code et parrainage en personne",
     'description': """
@@ -18,6 +18,7 @@ Contrat de l'API : README.md.
     'author': 'XtremXpert',
     'license': 'LGPL-3',
     'depends': [
+        'website',               # page /app : téléchargement de l'application (Android et iPhone)
         'club_membership',
         'club_social_moderation',
         'social_privacy',

@@ -29,9 +29,23 @@ class DiscussChatsPortal(http.Controller):
     SEARCH_LIMIT = 100
 
     @http.route(['/my/messages', '/my/chats'], type='http', auth='user', website=True, sitemap=False)
-    def my_chats(self, q=None, **kw):
+    def my_chats(self, q=None, call=None, **kw):
         user = request.env.user
         q = (q or '').strip()
+        # Appel vidéo demandé par l'URL (`?call=<id>`) : c'est le room_url que la sonnerie envoie
+        # à l'appelé (social_calling, provider « portal »). Le lecteur de la page démarre l'appel
+        # tout seul. Réservé aux membres de la conversation, comme la route de négociation :
+        # un non-membre, ou un identifiant qui n'en est pas un, reçoit un 404 qui ne dit pas si
+        # le canal existe.
+        call_channel = None
+        if call:
+            try:
+                call_channel_id = int(call)
+            except (TypeError, ValueError):
+                call_channel_id = 0
+            call_channel = self._smd_search_channel(call_channel_id) if call_channel_id else None
+            if not call_channel:
+                raise request.not_found()
         Profile = request.env['club_social_profile.profile'].sudo()
         # Canaux dont l'utilisateur courant est membre : les deux types qui ont
         # un sens sur le portail. sudo + filtre explicite sur son membership (le
@@ -93,6 +107,7 @@ class DiscussChatsPortal(http.Controller):
         return request.render('social_messaging_discuss.portal_chats_list', {
             'chat_data': chat_data,
             'q': q,
+            'call_channel_id': call_channel.id if call_channel else False,
             'page_name': 'chats',
         })
 

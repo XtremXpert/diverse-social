@@ -1,6 +1,6 @@
 {
     'name': 'Social Messaging — Discuss (A/B)',
-    'version': '20.0.2.5.0',
+    'version': '20.0.2.8.0',
     'category': 'Social / Communication',
     'summary': "Messagerie privée via Discuss natif — test A/B vs social_messaging",
     'author': 'XtremXpert',
@@ -33,6 +33,11 @@
         ],
         'mail.assets_public': [
             'social_messaging_discuss/static/src/discuss/**/*',
+        ],
+        # Lecteur d'appel vidéo de /my/messages : il n'agit que sur cette page (il cherche
+        # son bloc [data-o-smd-call-root] et ne fait rien ailleurs), d'où le bundle frontend.
+        'web.assets_frontend': [
+            'social_messaging_discuss/static/src/js/portal_call.js',
         ],
     },
     # GAPS CONNUS (phase A/B — à traiter au cutover) :

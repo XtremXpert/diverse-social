@@ -1,6 +1,6 @@
 import datetime
 
-from odoo import _, api, models
+from odoo import _, api, fields, models
 from odoo.exceptions import AccessError, UserError
 from odoo.tools import html2plaintext, plaintext2html
 
@@ -17,6 +17,10 @@ MAX_VOICE_BYTES = 3 * 1024 * 1024
 
 # Conversations visibles dans l'application : chats à deux, groupes (dont les relations) et canaux.
 MOBILE_TYPES = ('chat', 'group', 'channel')
+
+# Présence dans une conversation : l'application relève les messages toutes les 4 s ; au-delà de
+# ce délai, l'autre n'y est plus (application fermée, autre écran, téléphone verrouillé).
+PRESENT_SECONDS = 15
 
 def iso(value):
     return value.replace(tzinfo=datetime.UTC).isoformat() if value else None
@@ -55,6 +59,21 @@ class DiscussChannel(models.Model):
 
     def _mobile_relation(self):
         return self.env['social_relation.relation'].sudo().search([('channel_id', '=', self.id)], limit=1)
+
+    def _mobile_mark_present(self, user):
+        """Note que ``user`` regarde la conversation maintenant (relevé de l'application mobile)."""
+        member = self.sudo().channel_member_ids.filtered(lambda m: m.partner_id == user.partner_id)[:1]
+        if not member:
+            return
+        now = fields.Datetime.now()
+        if not member.mobile_present_at or (now - member.mobile_present_at).total_seconds() >= 3:
+            member.sudo().write({'mobile_present_at': now})
+
+    def _mobile_others_present(self, user):
+        """Vrai si au moins un autre membre regarde la conversation en ce moment."""
+        limit = fields.Datetime.now() - datetime.timedelta(seconds=PRESENT_SECONDS)
+        return bool(self.sudo().channel_member_ids.filtered(
+            lambda m: m.partner_id != user.partner_id and m.mobile_present_at and m.mobile_present_at >= limit))
 
     def _mobile_payload(self, user):
         """Résumé d'une conversation pour la liste : titre, dernier message, non-lus."""
