@@ -28,7 +28,7 @@ Messagerie de l'application mobile, par-dessus Discuss et `social_messaging_disc
 | `GET` | `/chats` | | `{"chats": [...]}`, du plus récent au plus ancien |
 | `POST` | `/chats` | `{"user_id"}` | Ouvre ou retrouve le chat à deux : `{"chat"}` ; `403 refused` (politique de contact, blocage) |
 | `GET` | `/chats/<id>` | | `{"chat"}` |
-| `GET` | `/chats/<id>/messages` | `before`, `after`, `limit` (50, 200 max) | `{"messages": [...]}` du plus ancien au plus récent |
+| `GET` | `/chats/<id>/messages` | `before`, `after`, `limit` (50, 200 max) | `{"messages": [...]}` du plus ancien au plus récent ; note la présence du membre (`mobile_present_at`) |
 | `POST` | `/chats/<id>/messages` | `{"body"}` | `{"message"}` ; `403` si bloqué ou vide |
 | `POST` | `/chats/<id>/voice` | `{"data"}` : `.m4a` en base64 | `{"message"}` ; `403` si bloqué, trop long ou format refusé |
 | `POST` | `/chats/<id>/attachments` | `{"data", "name", "body"?}` : fichier en base64, légende facultative | `{"message"}` ; `403` si bloqué, vide, de plus de 15 Mo, d'un type refusé (SVG, HTML, JavaScript, XML) ou image illisible |

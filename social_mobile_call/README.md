@@ -21,6 +21,12 @@ Appels audio de l'application mobile, par-dessus les appels Discuss et le SFU d'
   « Diverse-Cité », ou le pseudonyme avec « Nommer l'expéditeur ». Pas de sonnerie dans une conversation en
   sourdine. Apple abandonne la notification au bout de 30 s plutôt que de la remettre en retard.
   Rejoindre ou refuser arrête la sonnerie ; refuser ne coupe pas l'appel des autres.
+- **Seulement si l'autre est dans la conversation :** pour lancer un appel (aucune session en cours dans la
+  conversation), il faut qu'au moins un autre membre ait relevé la conversation dans les 15 s — l'application relève
+  les messages toutes les 4 s tant que la conversation est à l'écran (`social_mobile_chat`). Sinon `403`, rien ne
+  sonne : pas d'appel qui dérange quelqu'un qui n'y est pas. Rejoindre un appel déjà lancé (répondre à une sonnerie)
+  reste permis. `call.others_present` (état de l'appel) dit si un autre membre y est en ce moment ; absent d'un
+  serveur plus ancien (l'application laisse alors appeler).
 - **Blocage :** pas d'appel entre deux personnes dont l'une a bloqué l'autre (`403`). Hors de la conversation : `404`.
 - **Maintien :** Odoo efface une session restée 75 s sans nouvelles. L'application la maintient (`ping`) toutes les
   20 à 30 s. Une session disparue (raccrochée, expirée, ou remplacée parce que le membre a rejoint un appel ailleurs)

@@ -64,6 +64,10 @@ class MobileCallCase(HttpCase):
         self._configure_sfu()
         self.chat_id = self.call('POST', '/chats', self.a, {'user_id': self.b.id}).json()['chat']['id']
         self.channel = self.env['discuss.channel'].sudo().browse(self.chat_id)
+        # Les deux membres regardent la conversation (l'application relève les messages toutes
+        # les 4 s) : un appel ne se lance que si l'autre y est.
+        self.channel._mobile_mark_present(self.a)
+        self.channel._mobile_mark_present(self.b)
 
     def _configure_sfu(self, enabled=True):
         Param = self.env['ir.config_parameter'].sudo()
@@ -154,6 +158,27 @@ class TestMobileCall(MobileCallCase):
         self.assertEqual(res.status_code, 200, res.text)
         self.assertFalse(res.json()['call']['ringing'])
         self.assertFalse(res.json()['call']['active'], "à deux, l'appelant n'attend plus personne")
+
+    def test_call_only_when_other_present(self):
+        state = self.call('GET', f'/chats/{self.chat_id}/call', self.a).json()['call']
+        self.assertTrue(state['others_present'], "l'autre membre est dans la conversation")
+
+        self.member(self.b).sudo().write({'mobile_present_at': False})
+        state = self.call('GET', f'/chats/{self.chat_id}/call', self.a).json()['call']
+        self.assertFalse(state['others_present'], "l'autre membre n'y est plus")
+        res = self.join(self.a)
+        self.assertEqual(res.status_code, 403, res.text)
+        self.assertEqual(res.json()['error']['message'],
+                         "On n'appelle que quelqu'un qui est dans la conversation en ce moment.")
+        self.assertFalse(self.channel.rtc_session_ids, "rien qui sonne chez l'autre")
+
+        # Relevé des messages par B (son application est sur la conversation) : l'appel passe.
+        self.call('GET', f'/chats/{self.chat_id}/messages', self.b)
+        res = self.join(self.a)
+        self.assertEqual(res.status_code, 200, res.text)
+        # Un appel en cours se rejoint sans condition de présence (répondre à une sonnerie).
+        self.member(self.b).sudo().write({'mobile_present_at': False})
+        self.assertEqual(self.join(self.b).status_code, 200, "répondre à un appel déjà lancé")
 
     def test_refusals(self):
         self.assertEqual(self.join(self.c).status_code, 404, "hors de la conversation : introuvable")
