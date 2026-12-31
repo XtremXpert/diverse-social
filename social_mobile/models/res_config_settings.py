@@ -7,6 +7,9 @@ class ResConfigSettings(models.TransientModel):
     social_mobile_install_url = fields.Char(
         "Lien d'installation de l'application", config_parameter='social_mobile.install_url',
         help="Lien App Store (non listé) affiché en QR code par les membres pour faire installer l'application.")
+    social_mobile_apk_url = fields.Char(
+        "Lien de l'APK Android (facultatif)", config_parameter='social_mobile.apk_url',
+        help="Adresse de téléchargement de l'APK signé. Vide : la dernière release publiée.")
     social_mobile_membership_type_id = fields.Many2one(
         'club_membership.type', "Adhésion des nouveaux membres",
         config_parameter='social_mobile.membership_type_id',
