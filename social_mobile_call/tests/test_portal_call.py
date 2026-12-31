@@ -67,6 +67,12 @@ class TestPortalCall(HttpCase):
     def setUp(self):
         super().setUp()
         self._configure_sfu()
+        # L'appel ne sonne que chez un membre qui est dans la conversation en ce moment
+        # (présence relevée par l'application mobile, _mobile_others_present, 15 s) : A
+        # et B regardent la conversation, comme le ferait leur téléphone. Sans cela, join
+        # répond 403 « On n'appelle que quelqu'un qui est dans la conversation en ce moment. ».
+        for member in (self.a, self.b):
+            self.channel._mobile_mark_present(member)
         self.bus = []
         Bus = self.registry['bus.bus']
 
