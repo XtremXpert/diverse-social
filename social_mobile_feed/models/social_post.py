@@ -1,19 +1,71 @@
 """Publications dans l'API mobile (/api/social/v1/posts). Contrat : README.md du module."""
 import base64
 import datetime
+import io
 import os
+
+from PIL import Image, ImageOps
 
 from odoo import _, api, models
 from odoo.exceptions import UserError
 from odoo.tools import html2plaintext, plaintext2html
 from odoo.tools.mimetypes import guess_mimetype
 
-from odoo.addons.social_messaging_discuss.models.ir_attachment import (
-    CLEANED_IMAGES,
-    FORBIDDEN_EXTENSIONS,
-    FORBIDDEN_MIMETYPES,
-    MAX_FILE_BYTES,
-)
+# Politique des photos, la même que celle des conversations (``social_messaging_discuss``) : le
+# type vient du contenu, une photo est réécrite sans métadonnées, les formats qui s'exécutent dans
+# la page sont refusés. Recopiée ici pour que ce module ne dépende pas du pin de ce dépôt.
+MAX_FILE_BYTES = 15 * 1024 * 1024
+FORBIDDEN_MIMETYPES = {
+    'image/svg+xml', 'text/html', 'application/xhtml+xml', 'text/javascript', 'application/javascript',
+    'application/x-javascript', 'text/xml', 'application/xml',
+}
+FORBIDDEN_EXTENSIONS = {'.svg', '.svgz', '.html', '.htm', '.xhtml', '.js', '.mjs', '.xml'}
+CLEANED_IMAGES = {'image/jpeg': 'JPEG', 'image/png': 'PNG', 'image/webp': 'WEBP'}
+MAX_IMAGE_SIDE = 4096
+THUMB_SIDE = 512
+NEUTRALIZED_MIMETYPE = 'application/octet-stream'
+
+
+def _is_image(attachment):
+    """Vraie image affichable : un SVG (ou tout format interdit) n'en est pas une."""
+    mimetype = attachment.mimetype or NEUTRALIZED_MIMETYPE
+    return mimetype.startswith('image/') and mimetype not in FORBIDDEN_MIMETYPES
+
+
+def _clean_image(data, image_format):
+    """Photo redressée (orientation EXIF), réduite à 4096 px, réenregistrée sans métadonnées."""
+    try:
+        with Image.open(io.BytesIO(data)) as source:
+            image = ImageOps.exif_transpose(source)
+            image.thumbnail((MAX_IMAGE_SIDE, MAX_IMAGE_SIDE))
+            if image_format == 'JPEG' and image.mode not in ('RGB', 'L'):
+                image = image.convert('RGB')
+            out = io.BytesIO()
+            # Sans « exif=… » ni « pnginfo=… » : aucune métadonnée n'est recopiée.
+            image.save(out, image_format, **({'quality': 90} if image_format in ('JPEG', 'WEBP') else {}))
+            return out.getvalue()
+    except (OSError, ValueError, Image.DecompressionBombError) as e:
+        raise UserError(_("Image illisible.")) from e
+
+
+def _attachment_content(attachment, thumb=False):
+    """``(contenu, type)`` de la pièce jointe ; ``thumb`` : miniature JPEG de 512 px au plus pour
+    une image (l'original si elle est illisible)."""
+    data = bytes(attachment.raw or b'')
+    mimetype = attachment.mimetype or NEUTRALIZED_MIMETYPE
+    if mimetype in FORBIDDEN_MIMETYPES:
+        return data, NEUTRALIZED_MIMETYPE
+    if thumb and mimetype.startswith('image/'):
+        try:
+            with Image.open(io.BytesIO(data)) as source:
+                image = ImageOps.exif_transpose(source)
+                image.thumbnail((THUMB_SIDE, THUMB_SIDE))
+                out = io.BytesIO()
+                image.convert('RGB').save(out, 'JPEG', quality=80)
+                return out.getvalue(), 'image/jpeg'
+        except (OSError, ValueError, Image.DecompressionBombError):
+            pass  # image illisible : l'original, tel quel
+    return data, mimetype
 
 PAGE_SIZE = 20
 MAX_PAGE = 50
@@ -103,7 +155,7 @@ class SocialPost(models.Model):
             'my_reaction': reaction.type if reaction else None,
             'attachments': [
                 post._mobile_attachment_payload(a)
-                for a in post.attachment_ids.filtered(lambda a: a._smd_is_image())
+                for a in post.attachment_ids.filtered(_is_image)
             ],
         }
 
@@ -114,7 +166,7 @@ class SocialPost(models.Model):
             'name': attachment.name or '',
             'mimetype': attachment.mimetype or 'application/octet-stream',
             'size': attachment.file_size or 0,
-            'is_image': attachment._smd_is_image(),
+            'is_image': _is_image(attachment),
         }
 
     def _mobile_attachment(self, user, attachment_id, thumb=False):
@@ -126,9 +178,9 @@ class SocialPost(models.Model):
         if not post:
             raise UserError(_("Publication introuvable."))
         attachment = post.attachment_ids.filtered(lambda a: a.id == int(attachment_id))[:1]
-        if not attachment or not attachment._smd_is_image():
+        if not attachment or not _is_image(attachment):
             raise UserError(_("Photo introuvable."))
-        return attachment._smd_content(thumb=thumb)
+        return _attachment_content(attachment, thumb=thumb)
 
     def _mobile_comments(self, user):
         """Commentaires publiés de la publication (du plus ancien au plus récent)."""
@@ -171,7 +223,7 @@ class SocialPost(models.Model):
                 raise UserError(_("Ce type de fichier n'est pas accepté."))
             if not mimetype.startswith('image/'):
                 raise UserError(_("Une publication ne porte qu'une photo."))
-            cleaned = self.env['ir.attachment']._smd_clean_image(data, CLEANED_IMAGES[mimetype]) \
+            cleaned = _clean_image(data, CLEANED_IMAGES[mimetype]) \
                 if mimetype in CLEANED_IMAGES else data
             attachment_vals = {
                 'name': filename,
