@@ -51,7 +51,8 @@ class SocialMobileApp(http.Controller):
         """
         params = request.env['ir.config_parameter'].sudo()
         apk_url = params.get_str('social_mobile.apk_url') or self._latest_apk_url()
-        return request.redirect(apk_url, code=302)
+        # local=False : l'APK est sur GitHub, pas sur ce site (sinon Odoo ne garderait que le chemin).
+        return request.redirect(apk_url, code=302, local=False)
 
     def _latest_apk_url(self):
         """L'adresse directe du dernier APK publié, ou la page des releases à défaut.
@@ -76,12 +77,12 @@ class SocialMobileApp(http.Controller):
             urls = []
         if not urls:
             return DEFAULT_APK_URL
-        params.set_param('social_mobile.apk_url_cache', urls[0])
+        params.set_str('social_mobile.apk_url_cache', urls[0])
         return urls[0]
 
     def _page(self, apk_url, ios_url, android):
         def escape(text):
-            return html_escape(str(text or ''), quote=True)
+            return html_escape(text or '')  # markupsafe.escape : & < > " ' sont échappés
 
         apk_button = (
             "<a class='btn android' href='%s'>Télécharger l'APK Android</a>"
