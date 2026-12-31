@@ -55,6 +55,46 @@ Ces trois gestes du composeur sont **ceux de Discuss 20** ; le module ne les ré
 - Le composeur du portail applique la politique d'Odoo sur l'envoi (un SVG déposé par un membre sort en `text/plain`), mais pas encore celle de `social_mobile_chat` : un SVG, un HTML ou un JS collé dans le composeur du portail est accepté tel quel, et une photo envoyée du portail n'est pas réécrite sans EXIF. À faire côté envoi (le filtrage à la lecture, lui, est assuré par la route des pièces jointes).
 - D'après le manifeste, les notifications de `social_notifications` et l'export ou l'anonymisation de `social_privacy` ne couvrent pas encore les messages Discuss.
 
+## Appel vidéo depuis la messagerie
+
+L'appel se tient dans `/my/messages`, sans jamais ouvrir `/discuss/channel/<id>` : le lecteur
+`static/src/js/portal_call.js` (bundle `web.assets_frontend`) ne fait rien hors de son bloc
+`[data-o-smd-call-root]`, donc rien sur les autres pages du portail.
+
+- **Entrée :** un bouton « 📹 Appeler » par conversation (chat à deux comme conversation de groupe),
+  posé à côté du lien vers Discuss et **hors** de ce lien : un clic appelle
+  `POST /my/messages/<id>/call/join` sans naviguer. L'URL `/my/messages?call=<id>` démarre l'appel
+  à l'ouverture : c'est le `room_url` que la sonnerie envoie à l'appelé (`200` pour un membre,
+  `404` pour tout autre, sans rien dire de la conversation).
+- **Overlay :** tuile locale (`<video autoplay playsinline muted>`) et tuile distante, nom de la
+  conversation et son avatar — l'URL d'image est celle que la liste des conversations a déjà
+  rendue ; le lecteur ne fabrique aucun `/web/image`. Boutons micro, caméra, raccrocher ; états
+  « sonne », « en appel », « terminé » (message bref, puis fermeture).
+- **Caméra et micro d'abord :** `getUserMedia({video, audio})` est demandé **avant** le join. Refusé
+  par le navigateur : message « Accès à la caméra ou au micro refusé par le navigateur », aucune
+  session serveur n'est créée, donc personne ne sonne dans le vide.
+- **Médias par le SFU d'Odoo :** identifiants rendus par la route serveur (`server.url`,
+  `channel_uuid`, `token`, `ice_servers`) passés au client officiel `SfuClient` du bundle
+  `mail.assets_odoo_sfu` (celui du `rtc_service` de Discuss). Pas de négociation ICE/SDP maison, pas
+  de client Discuss ni de `mail.store` dans la page.
+- **Tenue de session :** `ping` toutes les 25 s (Odoo efface une session sans nouvelles depuis 75 s),
+  `leave` au raccrocher, `navigator.sendBeacon` vers `…/call/leave` à la fermeture de l'onglet.
+  La fin venue du serveur termine l'overlay comme le clic : `410` au ping, fermeture de la
+  connexion SFU, ou départ du seul autre participant (« Appel terminé » puis fermeture, pistes
+  locales arrêtées).
+- **Erreurs :** `403` affiche le message du portail tel quel (blocage, conversation en lecture
+  seule) ; `503`, `404`, `410` un message explicite et le retour à l'état initial ; SFU injoignable
+  → `leave` immédiat, aucune session laissée derrière.
+- **Sonnerie :** `social_calling` (`provider: 'portal'`) ; « Répondre » mène à `room_url`,
+  « Refuser » appelle `POST /my/messages/<id>/call/decline` (et non la route Discuss).
+- **Serveur :** les routes `/my/messages/<id>/call[/join|/ping|/mute|/leave|/decline]` viennent de
+  `social_mobile_call` (contrat dans son README). Le jeton CSRF voyage dans l'URL
+  (`?csrf_token=…`) : le dispatcheur d'Odoo ne lit pas de jeton dans un corps JSON.
+
+Ce que la page porte est fixé par `tests/test_portal_call_ui.py` (bouton par conversation, 404 hors
+conversation, `?call=<id>`, markup du lecteur, aucun `/web/image` dans le nouveau code, refus
+portail sur la route du portail).
+
 ## Dépendances et tests
 
 Dépend de `mail`, `social_safety`, `club_social_profile`, `portal` et `website`. Le parcours E2E `tests/e2e/test_29_messaging_policy.py` (`make test-e2e`) couvre aussi la politique de contact. Pour lancer les tests du module :

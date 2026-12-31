@@ -37,10 +37,12 @@
                 <t t-else="">
                     <div class="list-group shadow-sm">
                         <t t-foreach="chat_data" t-as="cd">
-                            <div t-attf-class="list-group-item py-3 px-3 #{'' if cd['unread'] == 0 else 'bg-light'}">
+                            <div t-attf-class="list-group-item py-3 px-3 #{'' if cd['unread'] == 0 else 'bg-light'}"
+                                 t-att-data-o-smd-chat-row="cd['channel'].id"
+                                 t-att-data-display-name="cd.get('display_name') or 'Inconnu'">
                                     <a t-attf-href="/discuss/channel/#{cd['channel'].id}" class="d-flex align-items-center gap-3 text-reset text-decoration-none">
                                         <!-- Avatar -->
-                                        <div style="width:46px; height:46px; border-radius:50%; overflow:hidden; background:#e94560; flex-shrink:0;">
+                                        <div class="o_smd_avatar" style="width:46px; height:46px; border-radius:50%; overflow:hidden; background:#e94560; flex-shrink:0;">
                                             <t t-if="cd.get('other_profile') and cd['other_profile'].profile_image">
                                                 <img t-attf-src="/web/image/club_social_profile.profile/#{cd['other_profile'].id}/profile_image" class="w-100 h-100" style="object-fit:cover;" alt=""/>
                                             </t>
@@ -106,10 +108,106 @@
                                class="o_smd_portal_chat_search small text-muted text-decoration-none d-inline-block mt-2 ms-1">
                                 🔍 Rechercher dans cette conversation
                             </a>
+                            <!-- Appeler : le lecteur d'appel de la page (portal_call.js) démarre la
+                                 conversation sans quitter /my/messages. Hors du lien vers Discuss,
+                                 pour qu'un clic n'ouvre jamais /discuss/channel/<id>. -->
+                            <button type="button"
+                                    class="o_smd_call_start btn btn-sm btn-outline-success ms-2 mt-2"
+                                    data-o-smd-call-start="1"
+                                    t-att-data-channel-id="cd['channel'].id"
+                                    t-att-aria-label="'Appeler ' + (cd.get('display_name') or 'Inconnu')">
+                                <span aria-hidden="true">📹</span> Appeler
+                            </button>
                             </div>
                         </t>
                     </div>
                 </t>
+
+                <!-- ══ Lecteur d'appel vidéo ═══════════════════════════════════════
+                     L'appel se tient dans cette page : portal_call.js ouvre l'overlay,
+                     négocie avec le SFU d'Odoo (SfuClient de mail.assets_odoo_sfu) par les
+                     routes /my/messages/<id>/call/* — jamais /discuss/channel. -->
+                <div id="o_smd_call_root" data-o-smd-call-root="1"
+                     t-att-data-csrf-token="request.csrf_token()"
+                     t-att-data-auto-call-channel="call_channel_id or ''">
+                    <!-- Erreurs : micro refusé, blocage (403), SFU indisponible, appel fini. -->
+                    <div id="o_smd_call_notice" class="alert alert-danger o_smd_call_notice"
+                         role="alert" hidden="hidden"></div>
+
+                    <div id="o_smd_call_overlay" class="o_smd_call_overlay"
+                         data-o-smd-call-overlay="1" data-call-state="idle"
+                         role="dialog" aria-modal="true" aria-label="Appel vidéo" hidden="hidden">
+                        <div class="o_smd_call_card">
+                            <div class="o_smd_call_videos">
+                                <video id="o_smd_call_remote" class="o_smd_call_remote"
+                                       autoplay="autoplay" playsinline="playsinline"></video>
+                                <video id="o_smd_call_local" class="o_smd_call_local"
+                                       autoplay="autoplay" playsinline="playsinline" muted="muted"></video>
+                            </div>
+                            <div class="o_smd_call_identity">
+                                <img id="o_smd_call_avatar" class="o_smd_call_avatar" alt="" hidden="hidden"/>
+                                <span id="o_smd_call_name" class="o_smd_call_name"></span>
+                            </div>
+                            <div id="o_smd_call_status" class="o_smd_call_status"
+                                 role="status" aria-live="polite"></div>
+                            <div class="o_smd_call_controls">
+                                <button type="button" class="o_smd_call_btn" data-o-smd-call-action="mute"
+                                        aria-pressed="false" aria-label="Couper le micro"
+                                        title="Couper le micro">🎤</button>
+                                <button type="button" class="o_smd_call_btn" data-o-smd-call-action="camera"
+                                        aria-pressed="false" aria-label="Couper la caméra"
+                                        title="Couper la caméra">📷</button>
+                                <button type="button" class="o_smd_call_btn o_smd_call_hangup"
+                                        data-o-smd-call-action="hangup" aria-label="Raccrocher"
+                                        title="Raccrocher">📞 Raccrocher</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <style>
+                    .o_smd_call_start { vertical-align: middle; }
+                    .o_smd_call_notice { margin-bottom: 1rem; }
+                    .o_smd_call_overlay {
+                        position: fixed; inset: 0; z-index: 2100;
+                        display: flex; align-items: center; justify-content: center;
+                        background: rgba(0, 0, 0, 0.72);
+                    }
+                    .o_smd_call_card {
+                        background: #1a1a2e; color: #fff; border-radius: 16px;
+                        padding: 20px; width: min(92vw, 640px);
+                        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+                        display: flex; flex-direction: column; gap: 12px;
+                    }
+                    .o_smd_call_videos {
+                        position: relative; background: #000; border-radius: 12px;
+                        overflow: hidden; aspect-ratio: 4 / 3;
+                    }
+                    .o_smd_call_remote { width: 100%; height: 100%; object-fit: cover; background: #000; }
+                    .o_smd_call_local {
+                        position: absolute; right: 10px; bottom: 10px;
+                        width: 28%; max-width: 150px; border-radius: 8px;
+                        border: 1px solid rgba(255, 255, 255, 0.4); background: #000;
+                    }
+                    .o_smd_call_local.o_smd_camera_off { visibility: hidden; }
+                    .o_smd_call_identity {
+                        display: flex; align-items: center; gap: 10px;
+                        font-size: 1.05rem; font-weight: 600;
+                    }
+                    .o_smd_call_avatar {
+                        width: 36px; height: 36px; border-radius: 50%; object-fit: cover;
+                        background: #e94560;
+                    }
+                    .o_smd_call_status { font-size: 0.9rem; opacity: 0.8; min-height: 1.2em; }
+                    .o_smd_call_controls { display: flex; gap: 12px; justify-content: center; }
+                    .o_smd_call_btn {
+                        border: none; border-radius: 24px; padding: 10px 18px;
+                        font-size: 1rem; font-weight: 600; cursor: pointer;
+                        background: #2d3142; color: #fff;
+                    }
+                    .o_smd_call_btn[aria-pressed="true"] { background: #e94560; }
+                    .o_smd_call_hangup { background: #c0392b; }
+                </style>
             </div>
         </t>
     </template>
