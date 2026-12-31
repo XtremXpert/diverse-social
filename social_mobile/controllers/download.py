@@ -46,9 +46,8 @@ class SocialMobileApp(http.Controller):
     def android_redirect(self, **kw):
         """Lien à mettre derrière un QR ou un bouton Android : redirige vers l'APK.
 
-        Le fichier d'une release GitHub a un nom qui change à chaque version ; le nom
-        du dernier APK publié est lu à la page de la release et mis de côté pour les
-        visites suivantes (un échec réseau laisse la redirection vers la release).
+        Le fichier d'une release GitHub a un nom qui change à chaque version ; l'adresse
+        du dernier APK publié vient de l'API GitHub et reste en cache.
         """
         params = request.env['ir.config_parameter'].sudo()
         apk_url = params.get_str('social_mobile.apk_url') or self._latest_apk_url()
