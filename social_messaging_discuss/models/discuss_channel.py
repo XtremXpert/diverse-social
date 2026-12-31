@@ -101,8 +101,13 @@ class DiscussChannel(models.Model):
         if not other_user or other_user == sender:
             return True
         env = self.env
-        # 0. Utilisateur interne, si le réglage « Utilisateurs internes : écrire
-        #    à tout membre » est actif (Paramètres › Discuss).
+        # 0. Destinataire hors du monde social (agent Hermes, compte technique : utilisateur
+        #    interne sans le groupe social) : la politique des membres ne s'applique pas —
+        #    sans quoi un admin ne peut pas ouvrir de conversation avec un agent.
+        if other_user._is_internal() and not other_user.has_group('social_base.group_social_user'):
+            return True
+        # 0 bis. Utilisateur interne, si le réglage « Utilisateurs internes :
+        #    écrire à tout membre » est actif (Paramètres › Discuss).
         if sender._is_internal() and env['ir.config_parameter'].sudo().get_bool(
                 'social_messaging_discuss.internal_bypass'):
             return True
