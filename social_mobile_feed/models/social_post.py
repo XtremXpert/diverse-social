@@ -227,7 +227,9 @@ class SocialPost(models.Model):
                 if mimetype in CLEANED_IMAGES else data
             attachment_vals = {
                 'name': filename,
-                'datas': base64.b64encode(cleaned),
+                # Odoo 20 : `datas` est ignoré (avertissement « Use raw, datas has beeen
+                # removed ») et la pièce jointe restait vide ; le contenu s'écrit en `raw`.
+                'raw': cleaned,
                 'mimetype': mimetype,
                 'res_model': 'social_base.post',
             }

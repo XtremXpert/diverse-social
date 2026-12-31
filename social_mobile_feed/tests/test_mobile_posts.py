@@ -82,8 +82,12 @@ class TestMobilePosts(HttpCase):
         ids = [self.publish(self.a, f'p{i}')['id'] for i in range(3)]
         newest = self.feed(self.b, limit=2)
         self.assertEqual([p['id'] for p in newest], [ids[2], ids[1]])
-        older = self.feed(self.b, limit=2, offset=2)
-        self.assertEqual([p['id'] for p in older], [ids[0]])
+        # Le fil peut porter d'autres publications (données d'autres tests, base partagée) :
+        # on ne regarde que les nôtres dans la suite de la pagination.
+        older = [p['id'] for p in self.feed(self.b, limit=50) if p['id'] in ids]
+        self.assertEqual(older, [ids[2], ids[1], ids[0]])
+        page = [p['id'] for p in self.feed(self.b, limit=2, offset=2) if p['id'] in ids]
+        self.assertEqual(page, [ids[0]])
 
     # ── Visibilité ──────────────────────────────────────────────────────────
 
@@ -134,9 +138,10 @@ class TestMobilePosts(HttpCase):
         comment = added.json()['comment']
         self.assertEqual(comment['body'], 'Bravo')
         self.assertEqual(comment['author_name'], 'B')
-        self.assertFalse(comment['is_mine'])
+        self.assertTrue(comment['is_mine'], "le commentaire est de B, qui l'a écrit")
         comments = self.call('GET', f'/posts/{pid}/comments', self.a).json()['comments']
         self.assertEqual([c['body'] for c in comments], ['Bravo'])
+        self.assertFalse(comments[0]['is_mine'], "pour A, ce commentaire n'est pas le sien")
         self.assertEqual(self.feed(self.a)[0]['comment_count'], 1)
         self.assertEqual(self.call('POST', f'/posts/{pid}/comments', self.b, {'body': '  '}).status_code, 403)
 
