@@ -102,6 +102,21 @@ class TestPolitiqueFichier(TransactionCase):
         self.assertEqual((kept, mimetype), (data, 'image/png'),
                          "un PNG sans métadonnées et à la bonne taille n'est pas réencodé")
 
+    def test_photo_avec_commentaire_jpeg_est_reecrite(self):
+        """Le commentaire JPEG (segment COM) est une métadonnée : Pillow le réécrit à la
+        sauvegarde depuis ``image.info`` s'il n'est pas retiré — il doit disparaître, et la photo
+        nettoyée ne doit plus être réencodée (idempotence)."""
+        image = Image.new('RGB', (120, 80), (10, 10, 10))
+        out = io.BytesIO()
+        image.save(out, 'JPEG', comment=b'secret-comment')
+        data = out.getvalue()
+        self.assertIn(b'secret-comment', data)
+        _name, cleaned, mimetype = self.env['ir.attachment']._smd_check_file('photo.jpg', data)
+        self.assertEqual(mimetype, 'image/jpeg')
+        self.assertNotIn(b'secret-comment', cleaned, "commentaire JPEG retiré des octets")
+        _n, again, _m = self.env['ir.attachment']._smd_check_file('photo.jpg', cleaned)
+        self.assertEqual(again, cleaned, "photo nettoyée : pas de second réencodage")
+
     def test_formats_interdits_refuses_par_type_et_par_extension(self):
         cases = [
             ('collage.svg', SVG),               # type image/svg+xml

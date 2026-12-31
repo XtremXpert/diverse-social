@@ -6,7 +6,7 @@ dans une conversation (chat à deux ou groupe), la politique unique de ``social_
 (``ir.attachment._smd_check_file`` — la même que l'application mobile) :
 
 * SVG, HTML, XHTML, JS et XML refusés par type et par extension ;
-* photos JPEG/PNG/WebP réécrites sans métadonnées (EXIF, XMP, chunks texte PNG) ;
+* photos JPEG/PNG/WebP réécrites sans métadonnées (EXIF, XMP, commentaire JPEG, chunks texte PNG) ;
 * 15 Mo au plus.
 
 Un fichier refusé n'est **pas** créé (ni ligne, ni fichier dans le filestore). Le refus part dans

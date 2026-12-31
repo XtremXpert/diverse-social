@@ -128,6 +128,11 @@ class IrAttachment(models.Model):
                 image.thumbnail((MAX_IMAGE_SIDE, MAX_IMAGE_SIDE))
                 if image_format == 'JPEG' and image.mode not in ('RGB', 'L'):
                     image = image.convert('RGB')
+                # Pillow réécrit certaines clés de ``image.info`` à la sauvegarde même sans les
+                # passer en paramètre (le commentaire JPEG, segment COM, par exemple) : on retire
+                # tout ce qui n'est pas structurel avant d'enregistrer.
+                for key in [k for k in image.info if k not in STRUCTURAL_IMAGE_INFO]:
+                    image.info.pop(key, None)
                 out = io.BytesIO()
                 # Sans « exif=… » ni « pnginfo=… » : aucune métadonnée n'est recopiée.
                 image.save(out, image_format, **({'quality': 90} if image_format in ('JPEG', 'WEBP') else {}))

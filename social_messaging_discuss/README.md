@@ -55,7 +55,7 @@ La même politique s'applique **à l'écriture**, pour un membre non interne qui
 
 - **`/mail/attachment/upload`** (surchargée dans `controllers/attachment_policy.py`) : SVG, HTML, XHTML, JS et XML
   refusés par type **et** par extension ; photos JPEG/PNG/WebP réécrites sans métadonnées (EXIF, XMP,
-  chunks texte PNG : auteur, commentaire, logiciel) et réduites à 4096 px au plus ; 15 Mo au plus. Un fichier
+  commentaire JPEG, chunks texte PNG : auteur, commentaire, logiciel) et réduites à 4096 px au plus ; 15 Mo au plus. Un fichier
   refusé n'est **pas créé** (ni ligne, ni fichier dans le filestore). Le refus part en `{"error": "message"}`
   (une chaîne, comme la route native d'Odoo ; le service de téléversement de Discuss la passe telle quelle à
   la notification) : notification rouge avec la raison, pièce jointe retirée, texte conservé.
