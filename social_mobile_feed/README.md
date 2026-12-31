@@ -13,7 +13,8 @@ Publications du club (`social_base.post`) dans l'application mobile, par-dessus 
   publication ou un commentaire.
 - **Photos** : une seule photo par publication. Le type vient du contenu (jamais du nom) ; JPEG, PNG
   ou WebP sont acceptés, réécrits sans métadonnées (orientation EXIF appliquée, 4096 px au plus) comme
-  les photos des conversations (`social_messaging_discuss`). SVG, HTML, JavaScript et XML sont refusés.
+  les photos des conversations. SVG, HTML, JavaScript et XML sont refusés. Ce module ne dépend pas de
+  `social_messaging_discuss` : la politique de photo y est recopiée pour rester sur l'ancien pin.
 - **Réactions** : mêmes types que le site (`like`, `love`, `laugh`, `wow`, `sad`, `angry`,
   `celebrate`, `support`), une seule par membre : réagir deux fois au même type la retire, un autre
   type la remplace.
