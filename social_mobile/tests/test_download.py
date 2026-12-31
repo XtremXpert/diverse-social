@@ -32,6 +32,18 @@ class TestAppDownload(HttpCase):
         self.assertLess(html.index('TestFlight'), html.index('APK Android'))
 
     def test_android_redirect_goes_to_the_apk_or_release(self):
+        self.ICP.set_param('social_mobile.apk_url', 'https://exemple.test/DiverseCite-1.2.3.apk')
+        try:
+            res = self.url_open('/app/android', allow_redirects=False, headers={'User-Agent': ANDROID_UA})
+            self.assertEqual(res.status_code, 302)
+            self.assertEqual(res.headers.get('Location'), 'https://exemple.test/DiverseCite-1.2.3.apk')
+        finally:
+            self.ICP.set_param('social_mobile.apk_url', False)
+
+    def test_android_redirect_reads_the_release_when_nothing_is_set(self):
+        # Sans apk_url réglé : soit le dernier APK lu sur la page des releases (mise en
+        # cache), soit la page des releases elle-même si le réseau manque.
+        self.ICP.set_param('social_mobile.apk_url', False)
         res = self.url_open('/app/android', allow_redirects=False, headers={'User-Agent': ANDROID_UA})
         self.assertEqual(res.status_code, 302)
         self.assertIn('diverse-android-dist', res.headers.get('Location', ''))

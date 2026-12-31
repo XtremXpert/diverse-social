@@ -45,13 +45,32 @@ class SocialMobileApp(http.Controller):
     def android_redirect(self, **kw):
         """Lien à mettre derrière un QR ou un bouton Android : redirige vers l'APK.
 
-        Le fichier d'une release GitHub a un nom qui change à chaque version : on
-        redirige vers la page de la release, où l'APK est le premier fichier listé
-        (le README de la release le nomme aussi pour les plus vieux téléphones).
+        Le fichier d'une release GitHub a un nom qui change à chaque version ; le nom
+        du dernier APK publié est lu à la page de la release et mis de côté pour les
+        visites suivantes (un échec réseau laisse la redirection vers la release).
         """
         params = request.env['ir.config_parameter'].sudo()
-        apk_url = params.get_str('social_mobile.apk_url') or DEFAULT_APK_URL
+        apk_url = params.get_str('social_mobile.apk_url') or self._latest_apk_url()
         return request.redirect(apk_url, code=302)
+
+    def _latest_apk_url(self):
+        """L'adresse directe du dernier APK publié, ou la page des releases à défaut."""
+        params = request.env['ir.config_parameter'].sudo()
+        cached = params.get_str('social_mobile.apk_url_cache')
+        if cached:
+            return cached
+        try:
+            import requests  # le client HTTP d'Odoo, avec son délai et sa politique de proxy
+            page = requests.get(DEFAULT_APK_URL, timeout=6)
+            match = re.search(r'href="(/diverse-cite-com/diverse-android-dist/releases/download/'
+                              r'[^"]+\.apk)"', page.text)
+        except Exception:  # noqa: BLE001 - réseau coupé : la page des releases reste valable
+            match = None
+        if not match:
+            return DEFAULT_APK_URL
+        url = 'https://github.com' + match.group(1)
+        params.set_param('social_mobile.apk_url_cache', url)
+        return url
 
     def _page(self, apk_url, ios_url, android):
         def escape(text):
