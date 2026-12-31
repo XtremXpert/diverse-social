@@ -9,7 +9,8 @@ API d'appel de l'application mobile, par-dessus les appels Discuss :
 * rejoindre, maintenir, quitter ou refuser l'appel d'une conversation mobile ;
 * l'application rejoint toujours par le SFU d'Odoo (serveur média), dès deux participants ;
 * un appel déjà passé par le SFU y reste quand d'autres participants le rejoignent depuis le site ;
-* l'appel sonne sur l'iPhone même application fermée (notification VoIP, CallKit).
+* l'appel sonne sur l'iPhone même application fermée (notification VoIP, CallKit) ;
+* l'appel vidéo depuis la messagerie du portail (`/my/messages/<id>/call/*`), mêmes routes et même négociation.
 """,
     'author': 'XtremXpert',
     'license': 'LGPL-3',

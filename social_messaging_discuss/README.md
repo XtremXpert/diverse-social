@@ -50,7 +50,7 @@ Ces trois gestes du composeur sont **ceux de Discuss 20** ; le module ne les ré
 
 ## Accès et limites
 
-- Le blocage `social_safety` empêche d'ouvrir une conversation et d'envoyer un message, même par la route native de Discuss. Les messages système ne sont pas bloqués.
+- Le blocage `social_safety` empêche d'ouvrir une conversation et d'envoyer un message, même par la route native de Discuss. Les messages système ne sont pas bloqués. Il garde aussi les appels : `discuss.channel.member._rtc_join_call` refuse l'entrée en appel d'une conversation bloquée, quel que soit le chemin (portail `/my/messages/<id>/call/join`, API mobile, `/mail/rtc/channel/join_call`, écran Discuss).
 - Ces règles ne touchent que les conversations privées (`chat`), jamais les canaux, groupes ou le clavardage en direct.
 - Le composeur du portail applique la politique d'Odoo sur l'envoi (un SVG déposé par un membre sort en `text/plain`), mais pas encore celle de `social_mobile_chat` : un SVG, un HTML ou un JS collé dans le composeur du portail est accepté tel quel, et une photo envoyée du portail n'est pas réécrite sans EXIF. À faire côté envoi (le filtrage à la lecture, lui, est assuré par la route des pièces jointes).
 - D'après le manifeste, les notifications de `social_notifications` et l'export ou l'anonymisation de `social_privacy` ne couvrent pas encore les messages Discuss.
