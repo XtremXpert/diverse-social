@@ -57,6 +57,9 @@ class DiscussChannel(models.Model):
         return dict(
             channel._mobile_call_summary(user),
             participants=participants,
+            # L'autre (ou un autre membre) regarde la conversation en ce moment : seul cas où
+            # l'application permet de lancer un appel (voir _mobile_call_join).
+            others_present=channel._mobile_others_present(user),
             # Fin de l'appel quand il ne reste qu'une personne (social_calling_discuss) : à deux
             # au plus, le serveur raccroche ; au-delà, l'application demande si l'on reste.
             involved_count=channel._social_call_involved_count(),
@@ -80,6 +83,12 @@ class DiscussChannel(models.Model):
             raise UserError(_("Impossible d'appeler dans cette conversation."))
         # Même règle que pour écrire : pas d'appel entre deux personnes dont l'une a bloqué l'autre.
         channel.with_user(user)._smd_assert_not_blocked_on_post()
+        # On ne lance un appel que vers quelqu'un qui est dans la conversation en ce moment : pas
+        # de sonnerie sur le téléphone de l'autre sans qu'il y soit (l'application le vérifie aussi).
+        if not channel.rtc_session_ids and not channel._mobile_others_present(user):
+            if channel.channel_type == 'chat':
+                raise UserError(_("On n'appelle que quelqu'un qui est dans la conversation en ce moment."))
+            raise UserError(_("On n'appelle que si quelqu'un d'autre est dans la conversation en ce moment."))
         if not discuss.get_sfu_url(self.env):
             raise CallUnavailable(_("Les appels ne sont pas disponibles pour le moment."))
         # with_user : la session est créée par le membre (create_uid identifie son jeton SFU).

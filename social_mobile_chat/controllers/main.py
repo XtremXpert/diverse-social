@@ -64,8 +64,14 @@ class SocialMobileChatApi(http.Controller):
             limit = int(limit) if limit else None
         except ValueError:
             return error(400, 'invalid', "Paramètre invalide.")
-        return self._run(lambda: json_response({
-            'messages': channel._mobile_messages(request.env.user, before=before, after=after, limit=limit)}))
+        def run():
+            # Chaque relevé de la conversation (l'application relève toutes les 4 s tant qu'elle
+            # est à l'écran) note la présence du membre : c'est ce qui permet de n'appeler que
+            # quelqu'un qui est dans la conversation en ce moment.
+            channel._mobile_mark_present(request.env.user)
+            return json_response({
+                'messages': channel._mobile_messages(request.env.user, before=before, after=after, limit=limit)})
+        return self._run(run)
 
     @http.route(f'{API}/chats/<int:channel_id>/messages', methods=['POST'], **ROUTE)
     def post_message(self, channel_id):
