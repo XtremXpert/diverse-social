@@ -1,6 +1,6 @@
 {
     'name': 'Social Groups — Discuss',
-    'version': '20.0.1.0.0',
+    'version': '20.0.2.0.0',
     'category': 'Social / Communication',
     'summary': "Chaque groupe a sa conversation de groupe Discuss, aux mêmes membres",
     'author': 'XtremXpert',
