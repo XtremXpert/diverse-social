@@ -9,6 +9,6 @@
         'views/website_blog_templates.xml',
     ],
     'installable': True,
-    'author': 'Bemade',
+    'author': 'XtremXpert',
     'license': 'LGPL-3',
 }

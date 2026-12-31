@@ -3,7 +3,7 @@
     'version': '20.0.1.2.0',
     'category': 'Social / Communication',
     'summary': "Appels entre membres par Discuss natif (WebRTC)",
-    'author': 'Bemade',
+    'author': 'XtremXpert',
     'license': 'LGPL-3',
     'depends': [
         'social_calling',        # plomberie partagée : incoming_call.js, bus

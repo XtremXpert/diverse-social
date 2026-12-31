@@ -4,7 +4,7 @@
     'category': 'Social',
     'summary': 'Block, mute, panic mode + share-lockdown on sensitive paths '
                '(quick-exit/camouflage extrait dans social_safety_quick_exit)',
-    'author': 'Bemade',
+    'author': 'XtremXpert',
     'license': 'LGPL-3',
     'depends': [
         'club_social_profile',

@@ -3,7 +3,7 @@
     'version': '20.0.1.0.0',
     'category': 'Social / Communication',
     'summary': "Chaque groupe a sa conversation de groupe Discuss, aux mêmes membres",
-    'author': 'Bemade',
+    'author': 'XtremXpert',
     'license': 'LGPL-3',
     'depends': [
         'mail',

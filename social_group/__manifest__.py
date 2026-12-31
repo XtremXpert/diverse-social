@@ -3,7 +3,7 @@
     'version': '20.0.3.0.0',
     'category': 'Social',
     'summary': 'Groups and communities for social networks',
-    'author': 'Bemade, Odoo Community Association (OCA)',
+    'author': 'XtremXpert, Odoo Community Association (OCA)',
     'website': 'https://github.com/OCA/social',
     'license': 'LGPL-3',
     'depends': [

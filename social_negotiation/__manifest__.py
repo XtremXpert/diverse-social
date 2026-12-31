@@ -3,7 +3,7 @@
     'version': '20.0.1.0.0',
     'category': 'Social',
     'summary': 'Co-authored negotiation documents: shared limits, desires, safeguards and co-signatures',
-    'author': 'Bemade',
+    'author': 'XtremXpert',
     'license': 'LGPL-3',
     'depends': [
         'club_social_profile',

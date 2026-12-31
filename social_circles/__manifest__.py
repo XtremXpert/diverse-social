@@ -3,7 +3,7 @@
     'version': '20.0.5.0.0',
     'category': 'Social',
     'summary': 'Trust circles and relationship types: organise connections into named tiers and define relationship dynamics',
-    'author': 'Bemade',
+    'author': 'XtremXpert',
     'license': 'LGPL-3',
     'depends': [
         'club_social_profile',

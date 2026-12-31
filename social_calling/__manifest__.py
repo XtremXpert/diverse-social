@@ -3,7 +3,7 @@
     'version': '20.0.2.0.1',
     'category': 'Social / Communication',
     'summary': "Sonnerie d'appel entrant et présence sur le portail",
-    'author': 'Bemade',
+    'author': 'XtremXpert',
     'license': 'LGPL-3',
     'depends': [
         'club_social_profile',

@@ -1,6 +1,6 @@
 {
     'name': 'Social Mobile Call',
-    'version': '20.0.1.4.0',
+    'version': '20.0.1.5.0',
     'category': 'Social / Communication',
     'summary': "Appels audio Discuss dans l'application mobile, par le SFU d'Odoo",
     'description': """
@@ -11,7 +11,7 @@ API d'appel de l'application mobile, par-dessus les appels Discuss :
 * un appel déjà passé par le SFU y reste quand d'autres participants le rejoignent depuis le site ;
 * l'appel sonne sur l'iPhone même application fermée (notification VoIP, CallKit).
 """,
-    'author': 'Bemade',
+    'author': 'XtremXpert',
     'license': 'LGPL-3',
     'depends': [
         'social_mobile_chat',

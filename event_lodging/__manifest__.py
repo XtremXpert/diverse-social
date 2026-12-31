@@ -17,6 +17,6 @@
     },
     'installable': True,
     'test': ['tests/test_event_lodging.py'],
-    'author': 'Bemade',
+    'author': 'XtremXpert',
     'license': 'LGPL-3',
 }

@@ -11,7 +11,7 @@
         mail.message web-push path, which would put message content on
         the lock screen.
     """,
-    'author': 'Bemade',
+    'author': 'XtremXpert',
     'license': 'LGPL-3',
     'depends': [
         'web',

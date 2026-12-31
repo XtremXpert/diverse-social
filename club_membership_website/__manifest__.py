@@ -3,7 +3,7 @@
     'version': '20.0.1.0.0',
     'category': 'Club',
     'summary': "Public storefront for membership types, website_sale cart integration, member portal",
-    'author': 'Bemade',
+    'author': 'XtremXpert',
     'license': 'LGPL-3',
     'depends': [
         'club_membership_sale',

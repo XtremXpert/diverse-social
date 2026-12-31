@@ -12,10 +12,22 @@
                     💬 Messages
                 </h1>
 
+                <!-- Recherche par pseudonyme : filtre les conversations affichées. -->
+                <form method="get" action="/my/chats" class="o_smd_portal_search d-flex gap-2 mb-3" role="search">
+                    <input type="search" name="q" t-att-value="q or ''" class="form-control"
+                           placeholder="Rechercher une conversation (pseudonyme)"
+                           aria-label="Rechercher une conversation"/>
+                    <button type="submit" class="btn btn-primary text-nowrap">Rechercher</button>
+                    <a t-if="q" href="/my/chats" class="btn btn-link text-nowrap">Effacer</a>
+                </form>
+
                 <t t-if="not chat_data">
                     <div class="card text-center py-5">
                         <div style="font-size:2.5rem;" class="mb-2">💬</div>
-                        <p class="text-muted mb-0">Aucune conversation.</p>
+                        <p class="text-muted mb-0">
+                            <t t-if="q">Aucune conversation ne correspond à « <t t-out="q"/> ».</t>
+                            <t t-else="">Aucune conversation.</t>
+                        </p>
                         <p class="text-muted" style="font-size:0.85rem;">
                             Visitez le profil d'un membre et cliquez « Message » pour démarrer.
                         </p>
@@ -25,44 +37,133 @@
                 <t t-else="">
                     <div class="list-group shadow-sm">
                         <t t-foreach="chat_data" t-as="cd">
-                            <a t-attf-href="/discuss/channel/#{cd['channel'].id}" t-attf-class="list-group-item list-group-item-action py-3 px-3 #{'' if cd['unread'] == 0 else 'bg-light'}">
-                                <div class="d-flex align-items-center gap-3">
-                                    <!-- Avatar -->
-                                    <div style="width:46px; height:46px; border-radius:50%; overflow:hidden; background:#e94560; flex-shrink:0;">
-                                        <t t-if="cd.get('other_profile') and cd['other_profile'].profile_image">
-                                            <img t-attf-src="/web/image/club_social_profile.profile/#{cd['other_profile'].id}/profile_image" class="w-100 h-100" style="object-fit:cover;" alt=""/>
-                                        </t>
-                                        <t t-else="">
-                                            <div class="d-flex align-items-center justify-content-center h-100" style="color:white; font-size:18px;">
-                                                <t t-out="((cd.get('other_profile') and (cd['other_profile'].stealth_name or '')) or (cd['other_user'] and cd['other_user'].name) or '?')[0].upper()"/>
-                                            </div>
-                                        </t>
-                                    </div>
-                                    <!-- Info -->
-                                    <div class="flex-grow-1 overflow-hidden">
-                                        <div class="d-flex justify-content-between align-items-baseline">
-                                            <span class="fw-semibold" style="font-size:0.95rem;">
-                                                <t t-out="(cd.get('other_profile') and (cd['other_profile'].stealth_name or (cd['other_user'] and cd['other_user'].name))) or (cd['other_user'] and cd['other_user'].name) or 'Inconnu'"/>
-                                            </span>
-                                            <span class="text-muted" style="font-size:0.75rem;">
-                                                <t t-if="cd['last_date']">
-                                                    <t t-out="cd['last_date'].strftime('%d/%m %H:%M')"/>
-                                                </t>
-                                            </span>
-                                        </div>
-                                        <div class="d-flex justify-content-between align-items-center">
-                                            <span class="text-muted text-truncate" style="font-size:0.82rem; max-width:260px;">
-                                                <t t-out="cd['preview'] or '…'"/>
-                                            </span>
-                                            <t t-if="cd['unread']">
-                                                <span class="badge rounded-pill" style="background:#e94560; color:white; font-size:0.7rem;">
-                                                    <t t-out="cd['unread']"/>
-                                                </span>
+                            <div t-attf-class="list-group-item py-3 px-3 #{'' if cd['unread'] == 0 else 'bg-light'}">
+                                    <a t-attf-href="/discuss/channel/#{cd['channel'].id}" class="d-flex align-items-center gap-3 text-reset text-decoration-none">
+                                        <!-- Avatar -->
+                                        <div style="width:46px; height:46px; border-radius:50%; overflow:hidden; background:#e94560; flex-shrink:0;">
+                                            <t t-if="cd.get('other_profile') and cd['other_profile'].profile_image">
+                                                <img t-attf-src="/web/image/club_social_profile.profile/#{cd['other_profile'].id}/profile_image" class="w-100 h-100" style="object-fit:cover;" alt=""/>
+                                            </t>
+                                            <t t-else="">
+                                                <div class="d-flex align-items-center justify-content-center h-100" style="color:white; font-size:18px;">
+                                                    <t t-out="(cd.get('display_name') or '?')[0].upper()"/>
+                                                </div>
                                             </t>
                                         </div>
+                                        <!-- Info -->
+                                        <div class="flex-grow-1 overflow-hidden">
+                                            <div class="d-flex justify-content-between align-items-baseline">
+                                                <span class="fw-semibold" style="font-size:0.95rem;">
+                                                    <t t-out="cd.get('display_name') or 'Inconnu'"/>
+                                                    <t t-if="cd.get('is_group')">
+                                                        <span class="text-muted" style="font-size:0.75rem; font-weight:400;">· groupe</span>
+                                                    </t>
+                                                </span>
+                                                <span class="text-muted" style="font-size:0.75rem;">
+                                                    <t t-if="cd['last_date']">
+                                                        <t t-out="cd['last_date'].strftime('%d/%m %H:%M')"/>
+                                                    </t>
+                                                </span>
+                                            </div>
+                                            <div class="d-flex justify-content-between align-items-center">
+                                                <span class="text-muted text-truncate" style="font-size:0.82rem; max-width:260px;">
+                                                    <t t-out="cd['preview'] or '…'"/>
+                                                </span>
+                                                <t t-if="cd['unread']">
+                                                    <span class="badge rounded-pill" style="background:#e94560; color:white; font-size:0.7rem;">
+                                                        <t t-out="cd['unread']"/>
+                                                    </span>
+                                                </t>
+                                            </div>
+                                        </div>
+                                    </a>
+                                <!-- Pièces jointes du dernier message : vignette cliquable pour une photo
+                                     (nouvel onglet, pleine taille), carte nom + taille + téléchargement
+                                     pour un fichier. -->
+                                <t t-if="cd.get('attachments')">
+                                    <div class="o_smd_portal_attachments d-flex flex-wrap align-items-center gap-2 mt-2 ms-5">
+                                        <t t-foreach="cd['attachments']" t-as="att">
+                                            <a t-if="att['is_image']" t-att-href="att['url']" target="_blank" rel="noopener"
+                                               class="o_smd_portal_attachment_thumb d-block overflow-hidden"
+                                               style="width:56px; height:56px; border-radius:6px;"
+                                               t-att-title="att['name']" t-att-aria-label="att['name']">
+                                                <img t-att-src="att['thumb_url']" t-att-alt="att['name']"
+                                                     style="width:56px; height:56px; object-fit:cover;"/>
+                                            </a>
+                                            <a t-else="" t-att-href="att['download_url']"
+                                               class="o_smd_portal_attachment_card d-flex align-items-center gap-2 border rounded px-2 py-1 text-reset text-decoration-none"
+                                               style="font-size:0.8rem;" t-att-title="att['name']">
+                                                <span>📎</span>
+                                                <span class="text-truncate" style="max-width:170px;" t-out="att['name']"/>
+                                                <span class="text-muted text-nowrap" t-out="att['size']"/>
+                                                <span class="text-primary text-nowrap">Télécharger</span>
+                                            </a>
+                                        </t>
                                     </div>
-                                </div>
+                                </t>
+                            <!-- Recherche dans le corps des messages de cette conversation. -->
+                            <a t-att-href="cd['search_url']"
+                               class="o_smd_portal_chat_search small text-muted text-decoration-none d-inline-block mt-2 ms-1">
+                                🔍 Rechercher dans cette conversation
                             </a>
+                            </div>
+                        </t>
+                    </div>
+                </t>
+            </div>
+        </t>
+    </template>
+
+    <!-- ══ Recherche dans une conversation ═════════════════════════════════════ -->
+    <template id="portal_chats_search" name="My Chats — recherche dans la conversation">
+        <t t-call="portal.portal_layout">
+            <t t-set="breadcrumbs_searchbar" t-value="False"/>
+
+            <div class="container py-4" style="max-width:700px;">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h1 class="mb-0" style="font-size:1.35rem; color:#1a1a2e;">
+                        💬 <t t-out="channel_name"/>
+                    </h1>
+                    <div class="d-flex gap-2">
+                        <a href="/my/chats" class="btn btn-link btn-sm">← Messages</a>
+                        <a t-attf-href="/discuss/channel/#{channel.id}" class="btn btn-outline-primary btn-sm">
+                            Ouvrir la conversation
+                        </a>
+                    </div>
+                </div>
+
+                <form method="get" t-attf-action="/my/chats/#{channel.id}/search"
+                      class="o_smd_portal_search d-flex gap-2 mb-3" role="search">
+                    <input type="search" name="q" t-att-value="q or ''" class="form-control"
+                           placeholder="Rechercher dans cette conversation"
+                           aria-label="Rechercher dans cette conversation"/>
+                    <button type="submit" class="btn btn-primary text-nowrap">Rechercher</button>
+                </form>
+
+                <t t-if="q and not rows">
+                    <div class="card text-center py-4">
+                        <p class="text-muted mb-0">
+                            Aucun message ne contient « <t t-out="q"/> » dans cette conversation.
+                        </p>
+                    </div>
+                </t>
+
+                <t t-if="rows">
+                    <p class="text-muted" style="font-size:0.85rem;">
+                        <t t-out="len(rows)"/> message<t t-if="len(rows) > 1">s</t>
+                        <t t-if="truncated"> (les plus récents)</t> contenant « <t t-out="q"/> ».
+                    </p>
+                    <div class="list-group shadow-sm">
+                        <t t-foreach="rows" t-as="row">
+                            <div class="o_smd_portal_search_result list-group-item py-2 px-3">
+                                <div class="d-flex justify-content-between align-items-baseline">
+                                    <span class="fw-semibold" style="font-size:0.9rem;" t-out="row['author']"/>
+                                    <span class="text-muted" style="font-size:0.75rem;">
+                                        <t t-out="row['date'].strftime('%Y-%m-%d %H:%M')"/>
+                                    </span>
+                                </div>
+                                <div style="font-size:0.85rem;"><t t-foreach="row['excerpt']" t-as="part"><mark t-if="part['match']" t-out="part['text']"/><t t-else="" t-out="part['text']"/></t></div>
+                            </div>
                         </t>
                     </div>
                 </t>

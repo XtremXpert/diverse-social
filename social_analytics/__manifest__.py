@@ -3,7 +3,7 @@
     'version': '20.0.1.0.0',
     'category': 'Social',
     'summary': "Tableau de bord modérateur : engagement, adhésions, modération, gouvernance",
-    'author': 'Bemade',
+    'author': 'XtremXpert',
     'license': 'LGPL-3',
     'depends': [
         'social_base',

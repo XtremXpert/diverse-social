@@ -10,7 +10,7 @@
   paliers (« moins de 1 km », « 1 à 2 km »…) : impossible de retrouver une position par trilatération ;
 * elle respecte la visibilité des profils, les cercles, les blocages et les bannissements.
 """,
-    'author': 'Bemade',
+    'author': 'XtremXpert',
     'license': 'LGPL-3',
     'depends': [
         'club_social_moderation',

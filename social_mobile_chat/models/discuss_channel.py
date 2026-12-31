@@ -1,36 +1,26 @@
 import datetime
-import io
-import os
 
-from PIL import Image, ImageOps
-
-from odoo import _, api, models
+from odoo import _, api, fields, models
 from odoo.exceptions import AccessError, UserError
 from odoo.tools import html2plaintext, plaintext2html
-from odoo.tools.mimetypes import guess_mimetype
+
+from odoo.addons.social_messaging_discuss.models.discuss_channel import MAX_BODY
+from odoo.addons.social_messaging_discuss.models.ir_attachment import (
+    FORBIDDEN_MIMETYPES,
+)
 
 PAGE_SIZE = 50
-MAX_BODY = 4000
 # Message vocal de l'application : AAC dans un conteneur MP4 (.m4a), ~0,25 Mo par minute à 32 kb/s.
 VOICE_MIMETYPE = 'audio/mp4'
 MAX_VOICE_BYTES = 3 * 1024 * 1024
-# Pièce jointe envoyée de l'application (photo, document).
-MAX_FILE_BYTES = 15 * 1024 * 1024
-# Jamais acceptés d'un membre : ouverts dans Discuss sur le site, ils exécuteraient du code chez les
-# autres (le garde-fou SVG d'Odoo ne joue pas ici : l'envoi se fait en sudo).
-FORBIDDEN_MIMETYPES = {
-    'image/svg+xml', 'text/html', 'application/xhtml+xml', 'text/javascript', 'application/javascript',
-    'application/x-javascript', 'text/xml', 'application/xml',
-}
-FORBIDDEN_EXTENSIONS = {'.svg', '.svgz', '.html', '.htm', '.xhtml', '.js', '.mjs', '.xml'}
-# Photos réenregistrées sans métadonnées (EXIF : position GPS exacte, appareil, date).
-CLEANED_IMAGES = {'image/jpeg': 'JPEG', 'image/png': 'PNG', 'image/webp': 'WEBP'}
-MAX_IMAGE_SIDE = 4096
-THUMB_SIDE = 512
 
 
 # Conversations visibles dans l'application : chats à deux, groupes (dont les relations) et canaux.
 MOBILE_TYPES = ('chat', 'group', 'channel')
+
+# Présence dans une conversation : l'application relève les messages toutes les 4 s ; au-delà de
+# ce délai, l'autre n'y est plus (application fermée, autre écran, téléphone verrouillé).
+PRESENT_SECONDS = 15
 
 def iso(value):
     return value.replace(tzinfo=datetime.UTC).isoformat() if value else None
@@ -75,6 +65,21 @@ class DiscussChannel(models.Model):
         if 'social_meet.meet' not in self.env:
             return self.env['discuss.channel']
         return self.env['social_meet.meet'].sudo().search([('channel_id', '=', self.id)], limit=1)
+
+    def _mobile_mark_present(self, user):
+        """Note que ``user`` regarde la conversation maintenant (relevé de l'application mobile)."""
+        member = self.sudo().channel_member_ids.filtered(lambda m: m.partner_id == user.partner_id)[:1]
+        if not member:
+            return
+        now = fields.Datetime.now()
+        if not member.mobile_present_at or (now - member.mobile_present_at).total_seconds() >= 3:
+            member.sudo().write({'mobile_present_at': now})
+
+    def _mobile_others_present(self, user):
+        """Vrai si au moins un autre membre regarde la conversation en ce moment."""
+        limit = fields.Datetime.now() - datetime.timedelta(seconds=PRESENT_SECONDS)
+        return bool(self.sudo().channel_member_ids.filtered(
+            lambda m: m.partner_id != user.partner_id and m.mobile_present_at and m.mobile_present_at >= limit))
 
     def _mobile_payload(self, user):
         """Résumé d'une conversation pour la liste : titre, dernier message, non-lus."""
@@ -209,26 +214,13 @@ class DiscussChannel(models.Model):
         return self._mobile_message(message, user, self.env['club_social_profile.profile'].sudo())
 
     def _mobile_post_file(self, user, name, data, body=None):
-        """Envoie une photo ou un fichier au nom de ``user``, avec une légende facultative. Le type
-        vient du contenu (jamais de l'appareil) ; une photo est réenregistrée sans métadonnées."""
+        """Envoie une photo ou un fichier au nom de ``user``, avec une légende facultative.
+
+        La politique (type déduit du contenu, photo réenregistrée sans métadonnées, formats
+        interdits refusés) est celle de ``social_messaging_discuss`` — la même que le portail.
+        """
         channel = self._mobile_check_member(user)
-        if not data:
-            raise UserError(_("Fichier vide."))
-        if len(data) > MAX_FILE_BYTES:
-            raise UserError(_("Fichier trop lourd (%(max)s Mo au plus).", max=MAX_FILE_BYTES // (1024 * 1024)))
-        name = os.path.basename((name or '').strip())[:120] or _("Fichier")
-        mimetype = guess_mimetype(data, default='application/octet-stream')
-        if mimetype in FORBIDDEN_MIMETYPES or os.path.splitext(name)[1].lower() in FORBIDDEN_EXTENSIONS:
-            raise UserError(_("Ce type de fichier n'est pas accepté."))
-        if mimetype in CLEANED_IMAGES:
-            data = self._mobile_clean_image(data, CLEANED_IMAGES[mimetype])
-        body = (body or '').strip()
-        if len(body) > MAX_BODY:
-            raise UserError(_("Message trop long (%(max)s caractères au plus).", max=MAX_BODY))
-        message = channel.with_user(user).sudo().message_post(
-            body=plaintext2html(body) if body else '', message_type='comment', subtype_xmlid='mail.mt_comment',
-            attachments=[(name, data)])
-        message.sudo().attachment_ids.mimetype = mimetype
+        message = channel._smd_post_file(user, name, data, body)
         member = channel.channel_member_ids.filtered(lambda m: m.partner_id == user.partner_id)[:1]
         if member:
             member._mark_as_read(message.id)
@@ -237,44 +229,17 @@ class DiscussChannel(models.Model):
     @api.model
     def _mobile_clean_image(self, data, image_format):
         """Photo redressée (orientation EXIF), réduite à 4096 px, réenregistrée sans métadonnées."""
-        try:
-            with Image.open(io.BytesIO(data)) as source:
-                image = ImageOps.exif_transpose(source)
-                image.thumbnail((MAX_IMAGE_SIDE, MAX_IMAGE_SIDE))
-                if image_format == 'JPEG' and image.mode not in ('RGB', 'L'):
-                    image = image.convert('RGB')
-                out = io.BytesIO()
-                # Sans « exif=… » ni « pnginfo=… » : aucune métadonnée n'est recopiée.
-                image.save(out, image_format, **({'quality': 90} if image_format in ('JPEG', 'WEBP') else {}))
-                return out.getvalue()
-        except (OSError, ValueError, Image.DecompressionBombError) as e:
-            raise UserError(_("Image illisible.")) from e
+        return self.env['ir.attachment']._smd_clean_image(data, image_format)
 
     def _mobile_attachment(self, user, attachment_id, thumb=False):
         """Pièce jointe d'un message de cette conversation : ``(contenu, type)`` ; ``thumb`` : une
         miniature JPEG de 512 px au plus pour une image. AccessError si l'utilisateur n'en est pas
-        membre ou si la pièce jointe appartient à une autre conversation."""
+        membre ou si la pièce jointe appartient à une autre conversation.
+
+        Même politique et même contrôle d'appartenance que la route du portail.
+        """
         channel = self._mobile_check_member(user)
-        attachment = self.env['ir.attachment'].sudo().browse(int(attachment_id)).exists()
-        message = self.env['mail.message'].sudo().search([
-            ('model', '=', 'discuss.channel'), ('res_id', '=', channel.id),
-            ('attachment_ids', 'in', attachment.ids),
-        ], limit=1) if attachment else False
-        if not message or attachment.res_model != 'discuss.channel' or attachment.res_id != channel.id:
-            raise AccessError(_("Pièce jointe introuvable."))
-        # ``raw`` est un BinaryValue (fichier du filestore) : bytes() en lit le contenu.
-        data, mimetype = bytes(attachment.raw or b''), attachment.mimetype or 'application/octet-stream'
-        if thumb and mimetype.startswith('image/') and mimetype not in FORBIDDEN_MIMETYPES:
-            try:
-                with Image.open(io.BytesIO(data)) as source:
-                    image = ImageOps.exif_transpose(source)
-                    image.thumbnail((THUMB_SIDE, THUMB_SIDE))
-                    out = io.BytesIO()
-                    image.convert('RGB').save(out, 'JPEG', quality=80)
-                    return out.getvalue(), 'image/jpeg'
-            except (OSError, ValueError, Image.DecompressionBombError):
-                pass  # image illisible : l'original, tel quel
-        return data, mimetype
+        return channel._smd_attachment(user, attachment_id, thumb=thumb)
 
     def _mobile_mark_read(self, user, last_message_id):
         channel = self._mobile_check_member(user)

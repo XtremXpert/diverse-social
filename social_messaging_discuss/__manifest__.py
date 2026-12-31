@@ -1,9 +1,9 @@
 {
     'name': 'Social Messaging — Discuss (A/B)',
-    'version': '20.0.2.1.0',
+    'version': '20.0.2.4.0',
     'category': 'Social / Communication',
     'summary': "Messagerie privée via Discuss natif — test A/B vs social_messaging",
-    'author': 'Bemade',
+    'author': 'XtremXpert',
     'license': 'LGPL-3',
     # NB : pas de dépendance à social_messaging — coexistence sans couplage, pour
     # faciliter sa désinstallation au cutover. On unifie sur discuss.channel : le
@@ -23,6 +23,18 @@
         'views/res_config_settings_views.xml',
         'data/portal_entry_data.xml',
     ],
+    # Le client Discuss (OWL) reçoit l'URL du portail pour les pièces jointes d'une
+    # conversation (smd_url / smd_thumb_url) : vignette cliquable pour une image, carte
+    # nom + taille + téléchargement pour un fichier. Le greffon vaut pour le portail
+    # (mail.assets_public) comme pour le Discuss des utilisateurs internes.
+    'assets': {
+        'web.assets_backend': [
+            'social_messaging_discuss/static/src/discuss/**/*',
+        ],
+        'mail.assets_public': [
+            'social_messaging_discuss/static/src/discuss/**/*',
+        ],
+    },
     # GAPS CONNUS (phase A/B — à traiter au cutover) :
     #  - social_notifications écoute social_messaging.message, PAS les messages
     #    Discuss → pas de notif "cloche" custom pour les messages Discuss.

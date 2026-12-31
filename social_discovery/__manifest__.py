@@ -3,7 +3,7 @@
     'version': '20.0.4.0.0',
     'category': 'Social',
     'summary': 'Consensual profile discovery: you search, not the algorithm',
-    'author': 'Bemade',
+    'author': 'XtremXpert',
     'license': 'LGPL-3',
     'depends': [
         'club_social_profile',

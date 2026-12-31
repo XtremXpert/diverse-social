@@ -15,7 +15,7 @@ traitée par une tâche planifiée déclenchée aussitôt : l'envoi ne ralentit 
 Les copies de la base (staging) sont neutralisées : clé APNs et compte Firebase effacés, appareils
 désactivés.
 """,
-    'author': 'Bemade',
+    'author': 'XtremXpert',
     'license': 'LGPL-3',
     'depends': [
         'social_mobile_chat',

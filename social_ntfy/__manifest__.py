@@ -18,7 +18,7 @@
         Server side (out of scope of this module): a ntfy server reachable at
         social_ntfy.server_url, with a publish token in social_ntfy.publish_token.
     """,
-    'author': 'Bemade',
+    'author': 'XtremXpert',
     'license': 'LGPL-3',
     'depends': [
         'portal',

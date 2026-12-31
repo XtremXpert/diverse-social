@@ -28,7 +28,7 @@ Messagerie de l'application mobile, par-dessus Discuss et `social_messaging_disc
 | `GET` | `/chats` | | `{"chats": [...]}`, du plus récent au plus ancien |
 | `POST` | `/chats` | `{"user_id"}` | Ouvre ou retrouve le chat à deux : `{"chat"}` ; `403 refused` (politique de contact, blocage) |
 | `GET` | `/chats/<id>` | | `{"chat"}` |
-| `GET` | `/chats/<id>/messages` | `before`, `after`, `limit` (50, 200 max) | `{"messages": [...]}` du plus ancien au plus récent |
+| `GET` | `/chats/<id>/messages` | `before`, `after`, `limit` (50, 200 max) | `{"messages": [...]}` du plus ancien au plus récent ; note la présence du membre (`mobile_present_at`) |
 | `POST` | `/chats/<id>/messages` | `{"body"}` | `{"message"}` ; `403` si bloqué ou vide |
 | `POST` | `/chats/<id>/voice` | `{"data"}` : `.m4a` en base64 | `{"message"}` ; `403` si bloqué, trop long ou format refusé |
 | `POST` | `/chats/<id>/attachments` | `{"data", "name", "body"?}` : fichier en base64, légende facultative | `{"message"}` ; `403` si bloqué, vide, de plus de 15 Mo, d'un type refusé (SVG, HTML, JavaScript, XML) ou image illisible |
@@ -50,3 +50,8 @@ photo (JPEG, PNG, WebP) est redressée d'après son orientation EXIF, réduite �
 métadonnées** : une photo de téléphone porte sa position GPS exacte, alors que l'application ne montre jamais
 qu'une zone d'environ 2 km. SVG, HTML, JavaScript et XML sont refusés : ouverts dans Discuss, ils exécuteraient du
 code chez les autres membres (l'envoi se fait en sudo, le garde-fou SVG d'Odoo ne joue pas).
+
+Cette politique (formats, réécriture des photos, miniature de 512 px, contrôle d'appartenance au canal) vit
+désormais dans `social_messaging_discuss` (`models/ir_attachment.py`, `models/discuss_channel.py`) : le portail
+sert les mêmes pièces jointes par `/my/messages/attachment/<id>` avec les mêmes règles. Ce module n'en garde que
+les enveloppes `_mobile_*` (payload, non-lus, marquage lu).

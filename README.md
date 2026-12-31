@@ -1,9 +1,11 @@
-# bemade/social
+# diverse-social
 
-Shared Odoo 19.0 addons consumed by every Bemade community product
+Shared Odoo 19.0 addons consumed by every Diverse-Cité community product
 (`diverse-odoo`, `city-club`, `orage-club`). Owns the **infra layer**
 of the social network — primitives, profile/membership/moderation base,
 plus generic website extensions.
+
+Module d'origine : Bemade Inc. (bemade/social), repris et maintenu par XtremXpert.
 
 ## Contents
 

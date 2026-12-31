@@ -15,7 +15,7 @@ groupe, agit en sudo avec une liste blanche de champs, et restreint chaque
 opération aux événements dont l'utilisateur est l'organisateur
 (organizer_user_id, fourni par social_events).
     """,
-    "author": "Bemade",
+    "author": "XtremXpert",
     "license": "LGPL-3",
     "depends": ["social_events", "social_base", "website_event", "portal", "website"],
     "data": [

@@ -26,7 +26,7 @@ Module **feuille** : rien n'en dépend, il peut être installé ou
 désinstallé sans cascade. ``social_safety`` (blocage, silencieux, mode
 furtif, share-lockdown) reste indépendant et complet sans lui.
 """,
-    'author': 'Bemade',
+    'author': 'XtremXpert',
     'license': 'LGPL-3',
     'depends': [
         'social_safety',

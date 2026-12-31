@@ -8,6 +8,6 @@
         'views/res_config_settings_views.xml',
     ],
     'post_init_hook': '_post_init_hook',
-    'author': 'Bemade',
+    'author': 'XtremXpert',
     'license': 'LGPL-3',
 }
