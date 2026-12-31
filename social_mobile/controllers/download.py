@@ -15,10 +15,11 @@ from odoo import http
 from odoo.http import request
 from odoo.tools import html_escape
 
-# La dernière release publiée des APK signés (la page liste le fichier APK ; son nom
-# change à chaque version, d'où le renvoi vers la page plutôt qu'un lien direct).
-# Le paramètre ``social_mobile.apk_url`` (Paramètres › Application mobile) permet de
-# pointer une adresse exacte (un fichier .apk) sans déployer.
+# La dernière release publiée des APK signés. Son nom change à chaque version ; la
+# page /app/android lit donc l'API GitHub pour prendre l'adresse du fichier (mise en
+# cache dans ``social_mobile.apk_url_cache``), et retombe sur la page des releases si
+# le réseau manque. Le paramètre ``social_mobile.apk_url`` (Paramètres › Application
+# mobile) force une adresse exacte sans attendre.
 DEFAULT_APK_URL = 'https://github.com/diverse-cite-com/diverse-android-dist/releases/latest'
 ANDROID_DETECTOR = re.compile(r'Android', re.IGNORECASE)
 
@@ -54,23 +55,30 @@ class SocialMobileApp(http.Controller):
         return request.redirect(apk_url, code=302)
 
     def _latest_apk_url(self):
-        """L'adresse directe du dernier APK publié, ou la page des releases à défaut."""
+        """L'adresse directe du dernier APK publié, ou la page des releases à défaut.
+
+        La page HTML des releases ne contient pas le nom du fichier (GitHub le sert en
+        script) : c'est l'API JSON des releases qui le donne. Le résultat est mis en
+        cache dans un paramètre pour ne pas appeler GitHub à chaque visite.
+        """
         params = request.env['ir.config_parameter'].sudo()
         cached = params.get_str('social_mobile.apk_url_cache')
         if cached:
             return cached
         try:
             import requests  # le client HTTP d'Odoo, avec son délai et sa politique de proxy
-            page = requests.get(DEFAULT_APK_URL, timeout=6)
-            match = re.search(r'href="(/diverse-cite-com/diverse-android-dist/releases/download/'
-                              r'[^"]+\.apk)"', page.text)
+            api = ('https://api.github.com/repos/diverse-cite-com/diverse-android-dist/'
+                   'releases/latest')
+            release = requests.get(api, headers={'Accept': 'application/vnd.github+json'},
+                                   timeout=6).json()
+            urls = [a.get('browser_download_url') for a in release.get('assets') or []
+                    if (a.get('name') or '').lower().endswith('.apk')]
         except Exception:  # noqa: BLE001 - réseau coupé : la page des releases reste valable
-            match = None
-        if not match:
+            urls = []
+        if not urls:
             return DEFAULT_APK_URL
-        url = 'https://github.com' + match.group(1)
-        params.set_param('social_mobile.apk_url_cache', url)
-        return url
+        params.set_param('social_mobile.apk_url_cache', urls[0])
+        return urls[0]
 
     def _page(self, apk_url, ios_url, android):
         def escape(text):
