@@ -45,14 +45,35 @@ seule : `social_mobile_chat` l'appelle, elle n'est plus dupliquée.
 Ces trois gestes du composeur sont **ceux de Discuss 20** ; le module ne les réécrit pas et des tests les fixent (`tests/test_composeur_natif.py`) pour voir la casse si Odoo change le contrat :
 
 - **Répondre** (menu d'un message → Reply) affiche « Replying to … » au-dessus du composeur et le message envoyé porte `parent_id` sur `mail.message` : le fil montre l'original en citation et le client reçoit la réponse dans le `store_data`. Vérifié dans le portail avec un compte membre.
-- **Glisser-déposer et collage** dans le composeur : `dropzoneRef` est branché sur le client Discuss public ; un fichier déposé ou une image collée passe par `/mail/attachment/upload` et se retrouve dans le composeur. (La politique de type/EXIF sur ce chemin d'envoi n'est pas encore appliquée — voir la limite ci-dessous.)
+- **Glisser-déposer et collage** dans le composeur : `dropzoneRef` est branché sur le client Discuss public ; un fichier déposé ou une image collée passe par `/mail/attachment/upload` et se retrouve dans le composeur ; la politique de type/EXIF s'applique à ce chemin aussi (voir « Politique à l'envoi » ci-dessous).
 - **Messages vocaux** : un `.m4a` de l'application (`audio/mp4`) et un `.mp3` du site, marqués par `discuss.voice.metadata`, s'affichent et se lisent dans le fil du portail (lecteur vocal natif) ; le fichier est servi aux membres avec leur jeton de pièce jointe.
+
+### Politique à l'envoi (portail et Discuss natif)
+
+La même politique s'applique **à l'écriture**, pour un membre non interne qui écrit dans une conversation
+(`chat` à deux ou `group`) — y compris par le composeur OWL du portail, qui passe par les routes natives d'Odoo :
+
+- **`/mail/attachment/upload`** (surchargée dans `controllers/attachment_policy.py`) : SVG, HTML, XHTML, JS et XML
+  refusés par type **et** par extension ; photos JPEG/PNG/WebP réécrites sans métadonnées (EXIF, XMP,
+  commentaire JPEG, chunks texte PNG : auteur, commentaire, logiciel) et réduites à 4096 px au plus ; 15 Mo au plus. Un fichier
+  refusé n'est **pas créé** (ni ligne, ni fichier dans le filestore). Le refus part en `{"error": "message"}`
+  (une chaîne, comme la route native d'Odoo ; le service de téléversement de Discuss la passe telle quelle à
+  la notification) : notification rouge avec la raison, pièce jointe retirée, texte conservé.
+- **`/mail/message/post`** (`_process_attachments_for_post`) : les pièces jointes réellement liées au message du
+  membre sont recontrôlées au moment du post (un client peut téléverser hors conversation puis rattacher) ; une
+  pièce jointe refusée n'est jamais liée, l'envoi échoue avec le même message, et elle est supprimée pour de bon
+  (au rollback, dans un curseur neuf : un `unlink` dans la transaction annulée reviendrait). La liste
+  `attachments=` de `message_post` (contenu passé en chaîne, qu'Odoo encode lui-même) subit le même contrôle.
+
+La décision est prise à un seul endroit, `ir.attachment._smd_check_file` — l'application mobile, le téléversement
+du portail et le post de Discuss l'appellent tous. Une photo déjà conforme (sans métadonnée, 4096 px au plus) n'est
+pas réencodée. Les envois des utilisateurs internes (backoffice Discuss) et des canaux qui ne sont pas des
+conversations (canal d'équipe, clavardage en direct) restent ceux d'Odoo.
 
 ## Accès et limites
 
 - Le blocage `social_safety` empêche d'ouvrir une conversation et d'envoyer un message, même par la route native de Discuss. Les messages système ne sont pas bloqués. Il garde aussi les appels : `discuss.channel.member._rtc_join_call` refuse l'entrée en appel d'une conversation bloquée, quel que soit le chemin (portail `/my/messages/<id>/call/join`, API mobile, `/mail/rtc/channel/join_call`, écran Discuss).
 - Ces règles ne touchent que les conversations privées (`chat`), jamais les canaux, groupes ou le clavardage en direct.
-- Le composeur du portail applique la politique d'Odoo sur l'envoi (un SVG déposé par un membre sort en `text/plain`), mais pas encore celle de `social_mobile_chat` : un SVG, un HTML ou un JS collé dans le composeur du portail est accepté tel quel, et une photo envoyée du portail n'est pas réécrite sans EXIF. À faire côté envoi (le filtrage à la lecture, lui, est assuré par la route des pièces jointes).
 - D'après le manifeste, les notifications de `social_notifications` et l'export ou l'anonymisation de `social_privacy` ne couvrent pas encore les messages Discuss.
 
 ## Appel vidéo depuis la messagerie

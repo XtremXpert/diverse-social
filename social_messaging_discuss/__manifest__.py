@@ -1,6 +1,6 @@
 {
     'name': 'Social Messaging — Discuss (A/B)',
-    'version': '20.0.2.7.0',
+    'version': '20.0.2.8.0',
     'category': 'Social / Communication',
     'summary': "Messagerie privée via Discuss natif — test A/B vs social_messaging",
     'author': 'XtremXpert',
