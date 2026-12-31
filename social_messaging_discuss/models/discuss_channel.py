@@ -296,11 +296,26 @@ class DiscussChannel(models.Model):
         if attachments:
             checked = []
             for item in attachments:
-                if not item or len(item) < 2 or not isinstance(item[1], bytes):
+                if not item or len(item) < 2:
+                    checked.append(item)
+                    continue
+                name, content = item[0], item[1]
+                # Odoo accepte une chaîne dans ``attachments`` et l'encode lui-même : la politique
+                # doit voir les mêmes octets que ce qu'Odoo stockera, sinon ce chemin contourne le
+                # contrôle du type (un SVG passé en chaîne).
+                if isinstance(content, str):
+                    info = item[2] if len(item) > 2 and isinstance(item[2], dict) else {}
+                    try:
+                        content = content.encode(info.get('encoding') or 'utf-8')
+                    except (UnicodeEncodeError, LookupError):
+                        content = content.encode('utf-8')
+                elif hasattr(content, 'as_bytes') and not isinstance(content, bytes):
+                    content = content.as_bytes()
+                if content is None or not isinstance(content, (bytes, bytearray)):
                     checked.append(item)
                     continue
                 # Format de la méthode d'Odoo : (nom, contenu) ou (nom, contenu, infos).
-                name, data, _mimetype = Attachment._smd_check_file(item[0], item[1])
+                name, data, _mimetype = Attachment._smd_check_file(name, bytes(content))
                 checked.append((name, data, *item[2:]))
             attachments = checked
         return attachments, attachment_ids

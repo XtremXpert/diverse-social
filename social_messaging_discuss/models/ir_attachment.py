@@ -26,6 +26,14 @@ FORBIDDEN_EXTENSIONS = {'.svg', '.svgz', '.html', '.htm', '.xhtml', '.js', '.mjs
 CLEANED_IMAGES = {'image/jpeg': 'JPEG', 'image/png': 'PNG', 'image/webp': 'WEBP'}
 MAX_IMAGE_SIDE = 4096
 THUMB_SIDE = 512
+# Clés de ``Image.info`` qui décrivent le format lui-même (densité, profil de couleur, boucle d'un
+# GIF/WebP…) et non la personne : tout le reste (EXIF, XMP, chunks texte PNG « Author »,
+# « Comment », « Software », « Description », commentaire JPEG) est une métadonnée à retirer.
+STRUCTURAL_IMAGE_INFO = {
+    'dpi', 'gamma', 'icc_profile', 'transparency', 'srgb', 'interlace', 'aspect', 'background',
+    'duration', 'loop', 'version', 'jfif', 'jfif_version', 'jfif_unit', 'jfif_density',
+    'progressive', 'progression', 'adobe', 'adobe_transform', 'bits', 'compression',
+}
 # Servi en téléchargement seul : un SVG, une page ou un script ne s'ouvre jamais dans la page.
 NEUTRALIZED_MIMETYPE = 'application/octet-stream'
 
@@ -65,16 +73,17 @@ class IrAttachment(models.Model):
 
     @api.model
     def _smd_image_needs_cleaning(self, data):
-        """Vraie si la photo porte encore des métadonnées (EXIF, XMP, commentaire) ou dépasse la
-        taille permise. Une photo déjà conforme n'est pas réencodée : le contrôle passe plusieurs
-        fois (téléversement, envoi, application) et deux réencodages dégradent l'image."""
+        """Vraie si la photo porte encore des métadonnées (EXIF, XMP, chunks texte PNG, commentaire)
+        ou dépasse la taille permise. Une photo déjà conforme n'est pas réencodée : le contrôle
+        passe plusieurs fois (téléversement, envoi, application) et deux réencodages dégradent
+        l'image."""
         try:
             with Image.open(io.BytesIO(data)) as image:
                 if max(image.size) > MAX_IMAGE_SIDE:
                     return True
                 if image.getexif():
                     return True
-                return any(key in image.info for key in ('exif', 'xmp', 'XML:com.adobe.xmp', 'comment'))
+                return any(key not in STRUCTURAL_IMAGE_INFO for key in image.info)
         except (OSError, ValueError, Image.DecompressionBombError):
             return True  # illisible : la réécriture lèvera « illisible » et le fichier sera refusé
 
@@ -86,7 +95,9 @@ class IrAttachment(models.Model):
         photo, type déduit du contenu — jamais du nom ni de ce que le client annonce. Lève
         ``UserError`` avec un message lisible si le fichier est refusé.
         """
-        name = os.path.basename((name or '').strip())[:120] or _("Fichier")
+        raw_name = os.path.basename((name or '').strip())
+        extension = os.path.splitext(raw_name)[1].lower()
+        name = raw_name[:120] or _("Fichier")
         if not data:
             raise UserError(_("Fichier vide."))
         if len(data) > MAX_FILE_BYTES:
@@ -95,7 +106,7 @@ class IrAttachment(models.Model):
                 name=name, max=MAX_FILE_BYTES // (1024 * 1024)))
         guessed = guess_mimetype(data, default='application/octet-stream')
         if (guessed in FORBIDDEN_MIMETYPES or mimetype in FORBIDDEN_MIMETYPES
-                or os.path.splitext(name)[1].lower() in FORBIDDEN_EXTENSIONS):
+                or extension in FORBIDDEN_EXTENSIONS):
             raise UserError(_(
                 "Le fichier « %(name)s » n'est pas accepté : les images SVG, pages HTML et "
                 "scripts ne peuvent pas être envoyés. Envoyez une photo (JPEG, PNG, WebP) ou "

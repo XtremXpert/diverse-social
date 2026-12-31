@@ -15,7 +15,7 @@ import io
 import json
 import os
 
-from PIL import Image
+from PIL import Image, PngImagePlugin
 
 from odoo.exceptions import UserError
 from odoo.tests import HttpCase, TransactionCase, new_test_user, tagged
@@ -39,6 +39,21 @@ def _photo(size=(800, 600), with_exif=False):
         image.save(out, 'JPEG', exif=exif)
     else:
         image.save(out, 'JPEG')
+    return out.getvalue()
+
+
+def _png(size=(400, 300), with_text=False):
+    """PNG comme celui d'un logiciel de capture : chunks texte (auteur, commentaire, logiciel)."""
+    image = Image.new('RGB', size, (30, 120, 200))
+    out = io.BytesIO()
+    if with_text:
+        info = PngImagePlugin.PngInfo()
+        info.add_text('Author', 'Jean Tremblay')
+        info.add_text('Comment', 'photo prise chez moi, 123 rue Saint-Denis')
+        info.add_text('Software', 'StudioPhoto 9')
+        image.save(out, 'PNG', pnginfo=info)
+    else:
+        image.save(out, 'PNG')
     return out.getvalue()
 
 
@@ -68,6 +83,24 @@ class TestPolitiqueFichier(TransactionCase):
         _name, kept, mimetype = self.env['ir.attachment']._smd_check_file('plage.jpg', data)
         self.assertEqual((kept, mimetype), (data, 'image/jpeg'),
                          "une photo sans métadonnées et à la bonne taille n'est pas réencodée")
+
+    def test_png_avec_metadonnees_texte_est_reecrite_sans_metadonnees(self):
+        """Un PNG porte ses métadonnées en chunks texte (Author, Comment, Software…), pas en EXIF :
+        la réécriture doit les retirer comme celles d'un JPEG."""
+        data = _png(with_text=True)
+        self.assertIn(b'Jean Tremblay', data, "le PNG de départ porte bien ses métadonnées")
+        name, cleaned, mimetype = self.env['ir.attachment']._smd_check_file('capture.png', data)
+        self.assertEqual((name, mimetype), ('capture.png', 'image/png'))
+        for marque in (b'Jean Tremblay', b'123 rue Saint-Denis', b'StudioPhoto', b'tEXt', b'iTXt'):
+            self.assertNotIn(marque, cleaned, "métadonnées PNG retirées")
+        with Image.open(io.BytesIO(cleaned)) as image:
+            self.assertEqual(image.size, (400, 300))
+
+    def test_png_sans_metadonnees_n_est_pas_reecode(self):
+        data = _png()
+        _name, kept, mimetype = self.env['ir.attachment']._smd_check_file('capture.png', data)
+        self.assertEqual((kept, mimetype), (data, 'image/png'),
+                         "un PNG sans métadonnées et à la bonne taille n'est pas réencodé")
 
     def test_formats_interdits_refuses_par_type_et_par_extension(self):
         cases = [
@@ -192,7 +225,11 @@ class TestUploadPortail(TestEnvoiFichiersBase):
             with self.subTest(name=name):
                 body = self._upload(data, name, mimetype)
                 self.assertNotIn('data', body, "%s a été accepté" % name)
-                self.assertIn("n'est pas accepté", body.get('error', {}).get('message', ''), body)
+                # Le service de téléversement de Discuss fait notification.add(response.error) :
+                # une chaîne (comme la route native), pas un objet affiché « [object Object] ».
+                self.assertIsInstance(body.get('error'), str,
+                                      "la forme d'erreur attendue par le composeur est une chaîne")
+                self.assertIn("n'est pas accepté", body['error'], body)
         self.assertEqual(self.env['ir.attachment'].sudo().search([]).ids, rows_before,
                          "aucune pièce jointe créée pour un fichier refusé")
         self.assertEqual(self._filestore_files(), files_before,
@@ -201,7 +238,8 @@ class TestUploadPortail(TestEnvoiFichiersBase):
     def test_fichier_de_plus_de_15_mo_refuse(self):
         body = self._upload(b'0' * (15 * 1024 * 1024 + 1), 'gros.bin', 'application/octet-stream')
         self.assertNotIn('data', body)
-        self.assertIn('Mo au plus', body.get('error', {}).get('message', ''), body)
+        self.assertIsInstance(body.get('error'), str, body)
+        self.assertIn('Mo au plus', body['error'], body)
         self.assertFalse(self.env['ir.attachment'].sudo().search([('name', '=', 'gros.bin')]))
 
     def test_photo_avec_position_gps_stockee_sans_exif(self):
@@ -215,6 +253,15 @@ class TestUploadPortail(TestEnvoiFichiersBase):
         with Image.open(io.BytesIO(stored)) as image:
             self.assertEqual(image.size, (600, 800), "redressée d'après l'orientation EXIF")
             self.assertNotIn(0x8825, image.getexif(), "aucune position GPS")
+
+    def test_png_avec_metadonnees_texte_televerse_sans_metadonnees(self):
+        """Le PNG déposé dans le composeur par un membre est stocké sans ses chunks texte."""
+        body = self._upload(_png(with_text=True), 'capture.png', 'image/png')
+        attachment = self._attachment(body['data']['attachment_id'])
+        self.assertEqual(attachment.mimetype, 'image/png')
+        stored = bytes(attachment.raw)
+        self.assertNotIn(b'Jean Tremblay', stored)
+        self.assertNotIn(b'tEXt', stored)
 
     def test_photo_de_plus_de_4096_px_reduite(self):
         body = self._upload(_photo((5000, 120)), 'panorama.jpg', 'image/jpeg')
@@ -266,7 +313,8 @@ class TestUploadPortail(TestEnvoiFichiersBase):
     def test_conversation_de_groupe_refuse_comme_une_conversation_a_deux(self):
         body = self._upload(SVG, 'collage.svg', 'image/svg+xml', thread=self.groupe)
         self.assertNotIn('data', body, body)
-        self.assertIn("n'est pas accepté", body.get('error', {}).get('message', ''), body)
+        self.assertIsInstance(body.get('error'), str, body)
+        self.assertIn("n'est pas accepté", body['error'], body)
 
     def test_canal_dequipe_inchange(self):
         """Un canal d'équipe (channel) n'est pas une conversation : la politique du réseau n'y joue pas."""
@@ -349,6 +397,19 @@ class TestPostMessagePortail(TestEnvoiFichiersBase):
         with Image.open(io.BytesIO(stored)) as image:
             self.assertEqual(image.size, (600, 800))
             self.assertNotIn(0x8825, image.getexif())
+
+    def test_piece_jointe_attachments_texte_est_controlee(self):
+        """`message_post(attachments=[(nom, contenu)])` accepte une **chaîne** (Odoo l'encode) :
+        un membre ne doit pas contourner la politique en passant par cette liste."""
+        channel = self.chat.with_user(self.a)
+        rows = self.env['ir.attachment'].sudo().search([]).ids
+        with self.assertRaises(UserError) as ctx:
+            channel.message_post(body="<p>svg en chaîne</p>",
+                                 attachments=[('collage.svg', SVG.decode())],
+                                 message_type='comment', subtype_xmlid='mail.mt_comment')
+        self.assertIn("n'est pas accepté", str(ctx.exception))
+        self.assertEqual(self.env['ir.attachment'].sudo().search([]).ids, rows,
+                         "aucune pièce jointe créée par le contournement")
 
     def test_piece_jointe_d_un_tiers_n_est_ni_controlee_ni_supprimee(self):
         """Un membre ne peut pas faire supprimer la pièce jointe de quelqu'un d'autre en la

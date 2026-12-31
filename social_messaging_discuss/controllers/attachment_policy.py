@@ -6,15 +6,14 @@ dans une conversation (chat à deux ou groupe), la politique unique de ``social_
 (``ir.attachment._smd_check_file`` — la même que l'application mobile) :
 
 * SVG, HTML, XHTML, JS et XML refusés par type et par extension ;
-* photos JPEG/PNG/WebP réécrites sans métadonnées ;
+* photos JPEG/PNG/WebP réécrites sans métadonnées (EXIF, XMP, chunks texte PNG) ;
 * 15 Mo au plus.
 
 Un fichier refusé n'est **pas** créé (ni ligne, ni fichier dans le filestore). Le refus part dans
-la forme d'erreur que le composeur sait afficher — ``{"error": {"message": …}}`` (celle du
-dispatcher JSON-RPC, lue par le service de téléversement du web) : notification rouge avec la
-raison, pièce jointe retirée du composeur, texte saisi conservé. Les utilisateurs internes
-(backoffice Discuss) et les canaux qui ne sont pas des conversations (canal d'équipe, clavardage
-en direct) passent directement par Odoo.
+la forme de la route native d'Odoo — ``{"error": "message"}`` (une chaîne, lue par le service de
+téléversement de Discuss) : notification rouge avec la raison, pièce jointe retirée du composeur,
+texte saisi conservé. Les utilisateurs internes (backoffice Discuss) et les canaux qui ne sont
+pas des conversations (canal d'équipe, clavardage en direct) passent directement par Odoo.
 """
 import io
 import json
@@ -41,10 +40,10 @@ class SmdAttachmentController(AttachmentController):
         try:
             name, data, mimetype = Attachment._smd_check_file(ufile.filename or '', ufile.read())
         except UserError as e:
-            # Forme d'une erreur JSON-RPC attendue par le composeur (web file_upload_service) :
-            # sans le sous-objet « message », le composeur n'afficherait que « An error occurred
-            # while uploading. » — l'utilisateur doit lire pourquoi son fichier est refusé.
-            return request.make_json_response({"error": {"message": str(e)}})
+            # Forme de la route native d'Odoo (``{"error": "message"}``) : le service de
+            # téléversement de Discuss fait ``notification.add(response.error)`` — une chaîne. Un
+            # objet ({« message »: …}) s'afficherait « [object Object] ».
+            return request.make_json_response({"error": str(e)})
         cleaned = FileStorage(stream=io.BytesIO(data), filename=name, content_type=mimetype)
         response = super().mail_attachment_upload(
             cleaned, thread_id, thread_model, is_pending=is_pending, **kwargs)

@@ -54,14 +54,16 @@ La même politique s'applique **à l'écriture**, pour un membre non interne qui
 (`chat` à deux ou `group`) — y compris par le composeur OWL du portail, qui passe par les routes natives d'Odoo :
 
 - **`/mail/attachment/upload`** (surchargée dans `controllers/attachment_policy.py`) : SVG, HTML, XHTML, JS et XML
-  refusés par type **et** par extension ; photos JPEG/PNG/WebP réécrites sans métadonnées (EXIF : position GPS,
-  appareil) et réduites à 4096 px au plus ; 15 Mo au plus. Un fichier refusé n'est **pas créé** (ni ligne, ni
-  fichier dans le filestore). Le refus part en `{"error": {"message": …}}` — ce que le composeur sait afficher : notification
-  rouge avec la raison, pièce jointe retirée, texte conservé.
+  refusés par type **et** par extension ; photos JPEG/PNG/WebP réécrites sans métadonnées (EXIF, XMP,
+  chunks texte PNG : auteur, commentaire, logiciel) et réduites à 4096 px au plus ; 15 Mo au plus. Un fichier
+  refusé n'est **pas créé** (ni ligne, ni fichier dans le filestore). Le refus part en `{"error": "message"}`
+  (une chaîne, comme la route native d'Odoo ; le service de téléversement de Discuss la passe telle quelle à
+  la notification) : notification rouge avec la raison, pièce jointe retirée, texte conservé.
 - **`/mail/message/post`** (`_process_attachments_for_post`) : les pièces jointes réellement liées au message du
   membre sont recontrôlées au moment du post (un client peut téléverser hors conversation puis rattacher) ; une
   pièce jointe refusée n'est jamais liée, l'envoi échoue avec le même message, et elle est supprimée pour de bon
-  (au rollback, dans un curseur neuf : un `unlink` dans la transaction annulée reviendrait).
+  (au rollback, dans un curseur neuf : un `unlink` dans la transaction annulée reviendrait). La liste
+  `attachments=` de `message_post` (contenu passé en chaîne, qu'Odoo encode lui-même) subit le même contrôle.
 
 La décision est prise à un seul endroit, `ir.attachment._smd_check_file` — l'application mobile, le téléversement
 du portail et le post de Discuss l'appellent tous. Une photo déjà conforme (sans métadonnée, 4096 px au plus) n'est
