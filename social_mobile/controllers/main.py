@@ -255,7 +255,12 @@ class SocialMobileApi(http.Controller):
             'is_member': user.has_group('social_base.group_social_user'),
             'onboarding_done': bool(profile.onboarding_done),
             'can_sponsor': not refusal,
-            'install_url': request.env['ir.config_parameter'].sudo().get_str('social_mobile.install_url') or None,
+            # Le QR « Faire installer l'application » : TestFlight si réglé, sinon la page /app
+            # du site (Android par défaut, les deux lien en secours).
+            'install_url': (
+                request.env['ir.config_parameter'].sudo().get_str('social_mobile.install_url')
+                or (request.env['ir.config_parameter'].sudo().get_str('web.base.url').rstrip('/') + '/app')
+            ),
         })
 
     @http.route(f'{API}/me', methods=['DELETE'], **ROUTE)

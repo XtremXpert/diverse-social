@@ -9,8 +9,12 @@
                 <app data-string="Application mobile" string="Application mobile" name="social_mobile">
                     <block title="Application mobile" id="social_mobile">
                         <setting id="social_mobile_install" string="Installation"
-                                 help="Lien App Store affiché en QR code par les membres pour faire installer l'application.">
-                            <field name="social_mobile_install_url" placeholder="https://apps.apple.com/…"/>
+                                 help="Lien TestFlight (iPhone) affiché en QR code par les membres pour faire installer l'application. Le lien Android est la page /app du site.">
+                            <field name="social_mobile_install_url" placeholder="https://testflight.apple.com/join/…"/>
+                        </setting>
+                        <setting id="social_mobile_apk" string="APK Android (facultatif)"
+                                 help="Adresse de téléchargement de l'APK signé. Vide : la dernière release publiée.">
+                            <field name="social_mobile_apk_url" placeholder="https://github.com/…/DiverseCite-0.6.12.apk"/>
                         </setting>
                         <setting id="social_mobile_membership" string="Adhésion des nouveaux membres"
                                  help="Adhésion activée au parrainage dans l'application (accès immédiat au réseau).">

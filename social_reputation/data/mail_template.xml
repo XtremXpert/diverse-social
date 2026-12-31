@@ -45,6 +45,14 @@
         <a t-att-href="object._get_invitation_url()" t-out="object._get_invitation_url()"/>
     </p>
 
+    <p>
+        L'application du club (Android et iPhone) s'installe depuis
+        <a t-att-href="object._get_app_download_url()" t-out="object._get_app_download_url()"/> :
+        ouvrez ce lien sur votre t&#233;l&#233;phone (ou scannez le QR code de votre parrain),
+        installez l'application, puis entrez votre courriel &#8212; un code &#224; 6 chiffres
+        vous sera envoy&#233;, sans mot de passe.
+    </p>
+
     <p style="font-size:0.85em; color:#888;">
         Cette invitation expire le
         <strong t-out="object.expires_at and object.expires_at.strftime('%d %B %Y') or ''"/>.

@@ -278,6 +278,21 @@ class SocialVouching(models.Model):
 
     # ── Email plumbing ──────────────────────────────────────────────────────
 
+    def _get_app_download_url(self):
+        """Adresse de la page de téléchargement de l'application (le QR des parrains).
+
+        Vient de ``social_mobile`` quand il est installé : ``social_mobile.install_url``
+        (TestFlight) sinon la page /app du site.
+        """
+        # config_parameter est un ir.model.data : le paramètre n'existe que si le
+        # module social_mobile est installé (et l'écriture y est déjà faite).
+        params = self.env['ir.config_parameter'].sudo()
+        install = params.get_str('social_mobile.install_url')
+        if install:
+            return install
+        base = params.get_str('web.base.url', 'http://localhost:8069')
+        return f'{base.rstrip("/")}/app'
+
     def _get_invitation_url(self):
         """Absolute URL to the invitation acceptance page."""
         self.ensure_one()
