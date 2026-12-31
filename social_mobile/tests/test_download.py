@@ -15,8 +15,8 @@ class TestAppDownload(HttpCase):
     def setUpClass(cls):
         super().setUpClass()
         cls.ICP = cls.env['ir.config_parameter'].sudo()
-        cls.ICP.set_param('social_mobile.install_url', 'https://testflight.apple.com/join/abc123')
-        cls.ICP.set_param('web.base.url', 'http://test')
+        cls.ICP.set_str('social_mobile.install_url', 'https://testflight.apple.com/join/abc123')
+        cls.ICP.set_str('web.base.url', 'http://test')
 
     def page(self, user_agent):
         res = self.url_open('/app', headers={'User-Agent': user_agent})
@@ -32,18 +32,18 @@ class TestAppDownload(HttpCase):
         self.assertLess(html.index('TestFlight'), html.index('APK Android'))
 
     def test_android_redirect_goes_to_the_apk_or_release(self):
-        self.ICP.set_param('social_mobile.apk_url', 'https://exemple.test/DiverseCite-1.2.3.apk')
+        self.ICP.set_str('social_mobile.apk_url', 'https://exemple.test/DiverseCite-1.2.3.apk')
         try:
             res = self.url_open('/app/android', allow_redirects=False, headers={'User-Agent': ANDROID_UA})
             self.assertEqual(res.status_code, 302)
             self.assertEqual(res.headers.get('Location'), 'https://exemple.test/DiverseCite-1.2.3.apk')
         finally:
-            self.ICP.set_param('social_mobile.apk_url', False)
+            self.ICP.set_str('social_mobile.apk_url', False)
 
     def test_android_redirect_reads_the_release_when_nothing_is_set(self):
         # Sans apk_url réglé : soit le dernier APK lu sur la page des releases (mise en
         # cache), soit la page des releases elle-même si le réseau manque.
-        self.ICP.set_param('social_mobile.apk_url', False)
+        self.ICP.set_str('social_mobile.apk_url', False)
         res = self.url_open('/app/android', allow_redirects=False, headers={'User-Agent': ANDROID_UA})
         self.assertEqual(res.status_code, 302)
         self.assertIn('diverse-android-dist', res.headers.get('Location', ''))
@@ -54,9 +54,9 @@ class TestAppDownload(HttpCase):
         self.assertNotIn('<script', html)
 
     def test_apk_url_setting_replaces_the_default(self):
-        self.ICP.set_param('social_mobile.apk_url', 'https://exemple.test/DiverseCite-1.2.3.apk?a=1&b=2')
+        self.ICP.set_str('social_mobile.apk_url', 'https://exemple.test/DiverseCite-1.2.3.apk?a=1&b=2')
         try:
             html = self.page(ANDROID_UA)
             self.assertIn('https://exemple.test/DiverseCite-1.2.3.apk?a=1&amp;b=2', html)
         finally:
-            self.ICP.set_param('social_mobile.apk_url', False)
+            self.ICP.set_str('social_mobile.apk_url', False)
