@@ -1,8 +1,25 @@
 from odoo import api, fields, models
 
+# Nature de la notification pour l'application mobile (GET /api/social/v1/notifications et
+# notifications poussées par social_mobile_push). Un type inconnu garde son nom.
+MOBILE_KINDS = {
+    'post_new': 'publication',
+    'post_comment': 'comment',
+    'comment_reply': 'comment',
+    'post_like': 'reaction',
+    'group_invitation': 'group_invite',
+    'meet_new': 'meet',
+    'new_message': 'message',
+}
+
 
 class ClubSocialNotification(models.Model):
     _inherit = 'club_social_profile.notification'
+
+    def _mobile_kind(self):
+        """Nature de la notification pour l'application mobile (``kind`` de GET /notifications)."""
+        self.ensure_one()
+        return MOBILE_KINDS.get(self.type, self.type)
 
     type = fields.Selection(selection_add=[
         ('event_registration', 'Event registration'),
@@ -19,6 +36,8 @@ class ClubSocialNotification(models.Model):
         ('negotiation_signed', 'Negotiation document signed'),
         ('negotiation_active', 'Negotiation document active'),
         ('circle_added', 'Added to a circle'),
+        ('post_new', 'New publication in my circle or relation'),
+        ('meet_new', 'New meet'),
     ], ondelete={
         'event_registration': 'cascade',
         'group_join_request': 'cascade',
@@ -34,6 +53,8 @@ class ClubSocialNotification(models.Model):
         'negotiation_signed': 'cascade',
         'negotiation_active': 'cascade',
         'circle_added': 'cascade',
+        'post_new': 'cascade',
+        'meet_new': 'cascade',
     })
 
     @api.model_create_multi

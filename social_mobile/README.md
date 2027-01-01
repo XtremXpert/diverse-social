@@ -49,6 +49,30 @@ politique en vigueur est enregistré s'il manquait.
 `Authorization: Bearer <clé>` : clé API de portée `social_mobile`, valable 180 jours par défaut (réglable).
 Elle n'ouvre que `/api/social/v1` ; une clé `rpc` n'y donne pas accès, et elle n'ouvre pas `/json/2`.
 
+## Contrôle de version
+
+La version minimale de chaque application est réglée dans Paramètres → Application mobile
+(paramètres système `social_mobile.min_app_version_ios` et `social_mobile.min_app_version_android`,
+vides par défaut : aucun contrôle) et publiée par `GET /policy` :
+
+```json
+{"version": "…", "name": "…", "content_html": "…",
+ "min_app_version": {"ios": "1.1", "android": "0.6.20"}}
+```
+
+L'application envoie sur chaque requête `X-App-Platform` (`ios` ou `android`) et `X-App-Version`
+(« 1.1 », « 0.6.15 »). Si sa version est **plus ancienne** que le minimum de sa plateforme, toute
+route authentifiée de portée `social_mobile` répond :
+
+```json
+HTTP 426
+{"error": {"code": "upgrade_required", "message": "Mise à jour requise", "min_version": "1.1"}}
+```
+
+La comparaison est numérique (`0.10.0` est plus récent que `0.9.10`). **Sans en-têtes (ou avec un
+en-tête illisible, une plateforme inconnue, un minimum vide), jamais de refus.** `GET /policy` est
+publique et n'est jamais refusée : c'est par elle que l'application apprend le minimum.
+
 ## Points d'entrée (`/api/social/v1`)
 
 Réponses JSON. Erreurs : `{"error": {"code", "message"}}`.

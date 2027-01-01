@@ -1,6 +1,6 @@
 {
     'name': 'Social Mobile Push',
-    'version': '20.0.1.6.0',
+    'version': '20.0.1.7.0',
     'category': 'Social / Communication',
     'summary': "Notifications natives de l'application mobile : iPhone (APNs) et Android (FCM)",
     'description': """
@@ -20,6 +20,7 @@ désactivés.
     'depends': [
         'social_mobile_chat',
         'social_relation',
+        'social_notifications',   # notifications in-app dont partent les poussées hors messagerie
     ],
     'external_dependencies': {'python': ['httpx', 'h2']},
     'data': [

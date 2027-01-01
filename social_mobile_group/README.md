@@ -17,6 +17,16 @@ admin, autres).
   pas de route pour créer une conversation `admin` : chaque groupe en a une.
 - **Compteurs** : `conversation_count` et `unread` d'un groupe ne comptent que les conversations
   que le membre voit (la conversation des administrateurs n'apparaît que pour eux).
+- **Membres d'un groupe** : visibles par **tout membre du groupe** (`403 refused` sinon, `404` si le
+  groupe n'existe pas). Administrateurs d'abord, puis par pseudonyme ; `verified` = année de
+  naissance d'adulte confirmée (`age_verified`). Jamais de courriel ni de position.
+- **Inviter dans un groupe** : `POST /groups/<id>/members` avec `{"user_id": <id>}` ou
+  `{"nickname": "…"}` (pseudonyme exact, sans tenir compte de la casse ; plusieurs homonymes :
+  `409 ambiguous`). Crée une **invitation** `social_group.invitation` — le mécanisme du site, que
+  l'invitée accepte elle-même — et répond `201 {"invitation_id"}`. Le droit d'inviter suit
+  `who_can_invite` du groupe : administrateurs, ou tout membre si le groupe l'autorise (`403
+  refused` sinon). Refus : `409 already_member` (déjà membre), `409 already_invited` (invitation en
+  attente), `409 refused` (soi-même), `404 not_found` (membre inconnu ou bloqué), `400 invalid`.
 - Les conversations d'un groupe restent des conversations ordinaires de l'API chat : `/chats`,
   `/chats/<id>/messages`, etc. fonctionnent dessus, et leur résumé porte `group_id` et
   `group_kind` (`lobby` | `admin` | `other`, `null` hors d'un groupe).
@@ -34,6 +44,8 @@ admin, autres).
 | `GET` | `/groups/<id>/chats` | | `{"chats": [...]}` — lobby, admin, puis les autres par activité récente ; la conversation active porte `"active": true` |
 | `PATCH` | `/groups/<id>/active-chat` | `{"chat_id"}` | `{"active_chat_id"}` ; `404 not_found` si la conversation n'est pas une de celles que le membre voit dans ce groupe, `400 invalid` sans identifiant |
 | `POST` | `/groups/<id>/chats` | `{"name"}` | `{"chat"}` ; `403 refused` si le membre n'est pas administrateur, `400 invalid` sans nom |
+| `GET` | `/groups/<id>/members` | | `{"members": [{"user_id", "nickname", "role": "admin"\|"member", "is_me", "verified"}]}` ; `403 refused` hors du groupe, `404 not_found` groupe inconnu |
+| `POST` | `/groups/<id>/members` | `{"user_id": <id>}` ou `{"nickname": "…"}` | `201 {"invitation_id"}` ; `403 refused` (who_can_invite), `404 not_found` (membre inconnu ou bloqué), `409 already_member` / `already_invited` / `ambiguous` / `refused`, `400 invalid` |
 
 Groupe : `{"id", "name", "description", "member_count", "is_admin", "conversation_count", "unread",
 "last_activity", "active_chat_id"}`. Conversation : le résumé de `social_mobile_chat` plus

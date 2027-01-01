@@ -15,7 +15,15 @@ BODIES = {
     'message': "Nouveau message",
     'relation_invite': "Vous êtes invité·e dans une relation",
     'relation_proposal': "Une proposition attend votre accord",
+    'publication': "Nouvelle publication",
+    'comment': "Nouveau commentaire",
+    'reaction': "Nouvelle réaction",
+    'group_invite': "Nouvelle invitation",
+    'meet': "Nouvelle rencontre",
 }
+
+# Types de notification in-app (social_notifications) qui partent aussi en notification mobile.
+NOTIFIED_KINDS = frozenset({'publication', 'comment', 'reaction', 'group_invite', 'meet'})
 
 
 class SocialMobilePushQueue(models.Model):

@@ -89,6 +89,40 @@ class SocialSearchService(models.AbstractModel):
             'url': '/profile/%d' % p.user_id.id,
         }
 
+    # ── Membres (application mobile) ──────────────────────────────────────────
+
+    @api.model
+    def member_profiles(self, query='', limit=DEFAULT_LIMIT, offset=0):
+        """Profils des membres dont le pseudonyme correspond à ``query``, visibles par l'utilisateur courant.
+
+        Base de ``GET /api/social/v1/members`` : même visibilité que la recherche du portail
+        (``visibility`` = « membres », ou connexions acceptées), jamais un membre bloqué, jamais
+        sa position. ``query`` vide : tous les profils visibles. « Invisible » (discrétion) se
+        branche ici, en une seule place.
+        """
+        user = self.env.user
+        limit = max(1, min(int(limit), MAX_LIMIT))
+        blocked_ids = self.env['social_safety.block'].get_blocked_ids_for(user)
+        connection_user_ids = self.env['club_social_profile.connection'].sudo().search([
+            ('user_id', '=', user.id),
+            ('state', '=', 'accepted'),
+        ]).mapped('connected_user_id.id')
+        q = (query or '').strip()
+        text_domain = (
+            ['|', ('stealth_name', 'ilike', q),
+             '&', ('stealth_name', '=', False), ('user_id.name', 'ilike', q)]
+            if q else []
+        )
+        visibility_domain = [
+            '|',
+            ('visibility', '=', 'members'),
+            ('user_id', 'in', connection_user_ids),
+        ]
+        exclusion_domain = [('user_id', 'not in', list(blocked_ids))] if blocked_ids else []
+        return self.env['club_social_profile.profile'].sudo().search(
+            text_domain + visibility_domain + exclusion_domain,
+            limit=limit, offset=int(offset), order='stealth_name asc, id asc')
+
     # ── Groups ────────────────────────────────────────────────────────────────
 
     @api.model

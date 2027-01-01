@@ -1,6 +1,6 @@
 {
     'name': 'Social — Disponible maintenant',
-    'version': '20.0.1.0.0',
+    'version': '20.0.1.1.0',
     'category': 'Social / Communication',
     'summary': "Sessions « Disponible maintenant » — seul canal de contact hors "
                "connexions, groupes et cercles",
@@ -26,6 +26,7 @@ bornée dans le temps, et l'utilisateur peut la couper à tout moment.
         'club_social_profile',        # profil, stealth_name, avatar
         'social_safety',              # blocage + panic mode
         'social_notifications',       # notifications in-app + bus
+        'social_mobile',              # routes /api/social/v1/right-now (décorateur ROUTE)
     ],
     'data': [
         'security/ir.access.csv',

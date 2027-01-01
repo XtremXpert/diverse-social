@@ -74,11 +74,22 @@ class SocialMobileApi(http.Controller):
 
     @http.route(f'{API}/policy', methods=['GET'], **PUBLIC)
     def policy(self):
-        """Politique de confidentialité en vigueur, affichée avant le consentement."""
+        """Politique de confidentialité en vigueur, affichée avant le consentement.
+
+        Publie aussi la version minimale de chaque application (vide = pas de contrôle) : c'est
+        la seule route que l'application peut toujours lire pour savoir qu'elle doit se mettre à jour.
+        """
         policy = request.env['social_mobile.enrollment']._current_policy()
         if not policy:
             return error(404, 'no_policy', "Aucune politique de confidentialité en vigueur.")
-        return json_response({'version': policy.version_number, 'name': policy.name, 'content_html': str(policy.content or '')})
+        ICP = request.env['ir.config_parameter'].sudo()
+        return json_response({
+            'version': policy.version_number, 'name': policy.name, 'content_html': str(policy.content or ''),
+            'min_app_version': {
+                'ios': ICP.get_str('social_mobile.min_app_version_ios').strip(),
+                'android': ICP.get_str('social_mobile.min_app_version_android').strip(),
+            },
+        })
 
     @http.route(f'{API}/enroll/<string:enrollment_id>', methods=['GET'], **PUBLIC)
     def enroll_status(self, enrollment_id):
