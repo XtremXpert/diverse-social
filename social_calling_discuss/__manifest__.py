@@ -1,6 +1,6 @@
 {
     'name': 'Social Calling — Discuss',
-    'version': '20.0.1.2.1',
+    'version': '20.0.1.3.0',
     'category': 'Social / Communication',
     'summary': "Appels entre membres par Discuss natif (WebRTC)",
     'author': 'XtremXpert',
@@ -15,13 +15,12 @@
         'views/call_button.xml',
     ],
     'assets': {
-        # Les deux scripts touchent au service d'appel `@mail/discuss/call/common/rtc_service`
-        # et au Store Discuss : ils vont dans `mail.assets_public` (la page Discuss des membres,
-        # /discuss/channel/<id>) et non dans `web.assets_frontend`, qui ne porte ni le service
-        # d'appel ni le store — chargés là, ils échouaient (« unmet dependencies ») sur toutes
-        # les pages publiques du site (visites de portail, tests dms).
+        # call_end_alone.js importe `@mail/discuss/call/common/rtc_service` et le Store
+        # Discuss : il va dans `mail.assets_public` (la page Discuss des membres,
+        # /discuss/channel/<id>) et non dans `web.assets_frontend`, qui ne porte ni le
+        # service d'appel ni le store — chargé là, il échouait (« unmet dependencies »)
+        # sur toutes les pages publiques du site (visites de portail, tests dms).
         'mail.assets_public': [
-            'social_calling_discuss/static/src/js/rtc_frontend_patch.js',
             'social_calling_discuss/static/src/js/call_end_alone.js',
         ],
         'web.assets_backend': [
