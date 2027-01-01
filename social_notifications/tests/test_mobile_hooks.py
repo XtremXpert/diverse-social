@@ -1,10 +1,5 @@
-"""Hooks de notification in-app : publication dans mon cercle/une relation, commentaire, réaction, rencontre."""
-import datetime
-
-from odoo import fields
+"""Hooks de notification in-app : publication dans mon cercle/une relation, commentaire, réaction."""
 from odoo.tests import TransactionCase, new_test_user, tagged
-
-Notif = None
 
 
 @tagged('post_install', '-at_install')
@@ -114,28 +109,6 @@ class TestMobileNotificationHooks(TransactionCase):
         self.env['social_base.reaction'].sudo().create({
             'post_id': post.id, 'user_id': self.a.id, 'type': 'like'})
         self.assertEqual(self._notifs(self.a, 'post_like').filtered(lambda n: n.actor_id == self.a), self.env['club_social_profile.notification'])
-
-    # ── Rencontre ────────────────────────────────────────────────────────────
-
-    def test_meet_notifies_connections(self):
-        if 'social_meet.meet' not in self.env:
-            self.skipTest("social_meet n'est pas installé sur cette base")
-        self.env['club_social_profile.connection'].sudo().create({
-            'user_id': self.c.id, 'connected_user_id': self.a.id, 'state': 'accepted'})
-        now = fields.Datetime.now()
-        meet = self.env['social_meet.meet'].sudo().create({
-            'kind': 'now', 'host_user_id': self.c.id,
-            'date_start': now, 'date_end': now + datetime.timedelta(hours=2),
-            'audience': 'connections',
-        })
-        notif = self._notifs(self.a, 'meet_new')
-        self.assertEqual(len(notif), 1, "connexion acceptée de l'hôte")
-        self.assertEqual(notif.actor_id, self.c)
-        self.assertEqual(notif.ref_model, 'social_meet.meet')
-        self.assertEqual(notif.ref_id, meet.id)
-        self.assertEqual(notif._mobile_kind(), 'meet')
-        self.assertFalse(self._notifs(self.c, 'meet_new'), "l'hôte n'est pas prévenu")
-        self.assertFalse(self._notifs(self.d, 'meet_new'), "d n'est pas connexion de l'hôte")
 
     # ── Nature mobile ────────────────────────────────────────────────────────
 

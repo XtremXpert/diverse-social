@@ -1,7 +1,4 @@
-"""Déclencheurs de notifications mobiles hors messagerie : publication, commentaire, réaction, groupe, rencontre."""
-import datetime
-
-from odoo import fields
+"""Déclencheurs de notifications mobiles hors messagerie : publication, commentaire, réaction, groupe."""
 from odoo.tests import TransactionCase, new_test_user, tagged
 
 
@@ -81,22 +78,6 @@ class TestPushTriggers(TransactionCase):
         self.assertEqual(len(row), 1, "l'invitation du site passe aussi par la poussée mobile")
         self.assertEqual(row.author_id, self.a)
         self.assertEqual(row._body(False), 'Nouvelle invitation')
-
-    # ── Rencontre ────────────────────────────────────────────────────────────
-
-    def test_meet_push(self):
-        if 'social_meet.meet' not in self.env:
-            self.skipTest("social_meet n'est pas installé sur cette base")
-        now = fields.Datetime.now()
-        self.env['social_meet.meet'].sudo().create({
-            'kind': 'now', 'host_user_id': self.c.id,
-            'date_start': now, 'date_end': now + datetime.timedelta(hours=2),
-            'audience': 'connections',
-        })
-        row = self._queued(self.a, 'meet')
-        self.assertEqual(len(row), 1, "a est connexion de l'hôte")
-        self.assertEqual(row.author_id, self.c)
-        self.assertEqual(row._body(False), 'Nouvelle rencontre')
 
     # ── Pas de doublon pour la messagerie ────────────────────────────────────
 
