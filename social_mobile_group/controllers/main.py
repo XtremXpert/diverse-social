@@ -74,6 +74,99 @@ class SocialMobileGroupApi(http.Controller):
         return json_response({'active_chat_id': channel.id})
 
 
+    @http.route(f'{API}/groups/<int:group_id>/members', methods=['GET'], **ROUTE)
+    def group_members(self, group_id):
+        """Membres du groupe : administrateurs d'abord, puis par pseudonyme. Réservé aux membres."""
+        if err := self._member_or_error():
+            return err
+        group = request.env['social_group.group'].sudo().browse(group_id).exists()
+        if not group:
+            return error(404, 'not_found', "Groupe introuvable.")
+        user = request.env.user
+        if user not in group.member_ids:
+            return error(403, 'refused', "Réservé aux membres du groupe.")
+        Profile = request.env['club_social_profile.profile'].sudo()
+        members = group.member_ids.sorted(
+            lambda u: (u not in group.admin_ids, Profile._display_name_for_user(u).lower()))
+        payloads = []
+        for member in members:
+            profile = Profile.search([('user_id', '=', member.id)], limit=1)
+            payloads.append({
+                'user_id': member.id,
+                'nickname': Profile._display_name_for_user(member),
+                'role': 'admin' if member in group.admin_ids else 'member',
+                'is_me': member == user,
+                'verified': profile._mobile_verified() if profile else False,
+            })
+        return json_response({'members': payloads})
+
+    def _invite_target(self, body):
+        """Le membre à inviter, par ``user_id`` ou par pseudonyme exact."""
+        Users = request.env['res.users'].sudo()
+        if body.get('user_id') is not None:
+            user_id = body['user_id']
+            if not isinstance(user_id, int) or isinstance(user_id, bool):
+                return None, error(400, 'invalid', "« user_id » doit être un identifiant.")
+            target = Users.browse(user_id).exists()
+            if not target.active:
+                return None, error(404, 'not_found', "Membre introuvable.")
+            return target, None
+        nickname = body.get('nickname')
+        if isinstance(nickname, str) and nickname.strip():
+            Profile = request.env['club_social_profile.profile'].sudo()
+            matches = Profile.search([
+                '|', ('stealth_name', '=ilike', nickname.strip()),
+                '&', ('stealth_name', '=', False), ('user_id.name', '=ilike', nickname.strip()),
+            ], limit=2)
+            if not matches:
+                return None, error(404, 'not_found', "Membre introuvable.")
+            if len(matches) > 1:
+                return None, error(409, 'ambiguous', "Plusieurs membres portent ce pseudonyme : utilisez « user_id ».")
+            if not matches[0].user_id.active:
+                return None, error(404, 'not_found', "Membre introuvable.")
+            return matches[0].user_id, None
+        return None, error(400, 'invalid', "Corps attendu : {\"user_id\": <id>} ou {\"nickname\": \"...\"}.")
+
+    @http.route(f'{API}/groups/<int:group_id>/members', methods=['POST'], **ROUTE)
+    def invite_group_member(self, group_id):
+        """Invite une personne dans le groupe : ``{"user_id": <id>}`` ou ``{"nickname": "..."}``.
+
+        Crée une invitation ``social_group.invitation`` (même mécanisme que le site : l'invitée
+        l'accepte elle-même) ; réponse 201 ``{"invitation_id": <id>}``. Le droit d'inviter suit
+        ``who_can_invite`` du groupe : administrateurs, ou tout membre si le groupe l'autorise.
+        """
+        if err := self._member_or_error():
+            return err
+        body = json_body()
+        if body is None:
+            return error(400, 'invalid_json', "Corps JSON attendu.")
+        group = request.env['social_group.group'].sudo().browse(group_id).exists()
+        if not group:
+            return error(404, 'not_found', "Groupe introuvable.")
+        user = request.env.user
+        if not group.can_invite(user):
+            return error(403, 'refused', "Vous ne pouvez pas inviter de membres dans ce groupe.")
+        target, err = self._invite_target(body)
+        if err:
+            return err
+        if target == user:
+            return error(409, 'refused', "Vous ne pouvez pas vous inviter vous-même.")
+        if target in group.member_ids:
+            return error(409, 'already_member', "Cette personne est déjà membre du groupe.")
+        if request.env['social_safety.block'].sudo().is_blocked(user, target):
+            return error(404, 'not_found', "Membre introuvable.")
+        Invitation = request.env['social_group.invitation'].sudo()
+        if Invitation.search_count([('group_id', '=', group.id), ('invitee_user_id', '=', target.id),
+                                    ('state', '=', 'pending')], limit=1):
+            return error(409, 'already_invited', "Une invitation est déjà en attente pour cette personne.")
+        try:
+            invitation = Invitation.create({
+                'group_id': group.id, 'invitee_user_id': target.id, 'inviter_user_id': user.id,
+            })
+        except (UserError, ValidationError) as e:
+            return error(409, 'refused', str(e))
+        return json_response({'invitation_id': invitation.id}, status=201)
+
     @http.route(f'{API}/groups/<int:group_id>/chats', methods=['POST'], **ROUTE)
     def create_chat(self, group_id):
         """Nouvelle conversation dans le groupe : ``{"name"}``, réservée à ses administrateurs."""

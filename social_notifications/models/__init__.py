@@ -1,6 +1,7 @@
 from . import notification_ext
 from . import circles_hooks
 from . import event_hooks
+from . import feed_hooks
 from . import gallery_hooks
 from . import governance_hooks
 from . import group_hooks

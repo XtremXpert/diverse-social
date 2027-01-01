@@ -24,6 +24,13 @@
                                  help="Durée de validité ; l'application les renouvelle avant l'échéance.">
                             <field name="social_mobile_key_days"/>
                         </setting>
+                        <setting id="social_mobile_min_versions" string="Version minimale des applications"
+                                 help="En dessous de cette version, l'application reçoit « Mise à jour requise » (HTTP 426). Vide : aucun contrôle.">
+                            <div class="d-flex gap-2">
+                                <field name="social_mobile_min_app_version_ios" placeholder="1.1"/>
+                                <field name="social_mobile_min_app_version_android" placeholder="0.6.15"/>
+                            </div>
+                        </setting>
                         <setting id="social_mobile_review" string="Examen App Store"
                                  help="Code qui ouvre le compte de démonstration à la place du parrainage. Videz-le une fois l'application approuvée.">
                             <field name="social_mobile_review_user_id"/>

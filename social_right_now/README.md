@@ -22,6 +22,21 @@ Le cron **Right Now: expirer les sessions** tourne toutes les 15 minutes. Il dif
 - Pages réservées au groupe `social_base.group_social_user`. Un membre ne lit que sa propre session.
 - Les modérateurs ont tous les droits et le menu back-office **Disponible maintenant**.
 
+## API mobile (`/api/social/v1`, clé de portée `social_mobile`, membres du réseau)
+
+Même table, mêmes sessions que la page du site (`social_right_now.session`).
+
+| Méthode | Chemin | Corps | Réponse |
+|---|---|---|---|
+| `GET` | `/right-now` | | `{"items": [{"user_id", "nickname", "message", "since", "until"}]}` — sessions actives des membres que je peux voir : moi, mes connexions acceptées, mes cercles (les miens et ceux où je suis rangé), mes relations acceptées ; jamais un membre bloqué, en mode panique ou suspendu |
+| `POST` | `/right-now` | `{"message": "…", "hours": 1..48}` | `201` l'élément créé ; `400 invalid` hors bornes ou types faux ; une seule session active par personne (relancer remplace la précédente) |
+| `DELETE` | `/right-now` | | `204` sans corps — retire ma session (idempotent) |
+
+La durée libre (`hours`, de 1 à 48) s'ajoute aux durées du site (1 h, 2 h, 4 h). Une session mobile
+porte l'intention dans `note` (`message`) et rend `since`/`until` en ISO 8601.
+
 ## Dépendances et tests
 
-Dépend de `social_messaging_discuss`, `club_social_profile`, `social_safety` et `social_notifications`. Le module n'a pas de tests unitaires. Le scénario E2E `tests/e2e/test_30_right_now.py` s'exécute avec `make test-e2e`.
+Dépend de `social_messaging_discuss`, `club_social_profile`, `social_safety`, `social_notifications`
+et `social_mobile` (routes `/api/social/v1`). Tests : `social_right_now` (dont `/right-now` de
+l'API mobile). Le scénario E2E `tests/e2e/test_30_right_now.py` s'exécute avec `make test-e2e`.

@@ -10,6 +10,18 @@ Google (Firebase Cloud Messaging, FCM) pour les téléphones Android.
 | Nouveau message (conversation à deux ou de relation) | Les autres membres de la conversation | « Nouveau message » |
 | Invitation dans une relation | La personne invitée | « Vous êtes invité·e dans une relation » |
 | Proposition d'un nouveau membre | Les membres qui doivent l'approuver | « Une proposition attend votre accord » |
+| Publication dans mon cercle ou une de mes relations | Propriétaires du cercle, membres de la relation | « Nouvelle publication » |
+| Commentaire sur ma publication | L'auteur de la publication | « Nouveau commentaire » |
+| Réaction à ma publication | L'auteur de la publication | « Nouvelle réaction » |
+| Invitation à un groupe | La personne invitée | « Nouvelle invitation » |
+| Nouvelle rencontre (audience visible) | Connexions, cercles, relations, participants | « Nouvelle rencontre » |
+
+Les cinq dernières lignes partent des **notifications in-app** (`social_notifications`,
+`club_social_profile.notification`) : chaque notification de type `post_new`, `post_comment`,
+`post_like` (ou `comment_reply`), `group_invitation`, `meet_new` met une ligne en file, avec la
+nature mobile correspondante (`publication`, `comment`, `reaction`, `group_invite`, `meet`). Il
+n'y a pas de second système de notifications ; une notification de messagerie (`new_message`) ne
+double pas la poussée du message, qui suit son propre chemin.
 
 Le texte est **discret** : ni nom, ni contenu, car l'écran verrouillé est souvent vu par d'autres. Le réglage
 « Nommer l'expéditeur » donne « Message de <pseudonyme> » ; il est désactivé par défaut. La pastille de l'icône

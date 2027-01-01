@@ -101,3 +101,23 @@ class ClubSocialProfileMobile(models.Model):
             raise UserError(_("L'année de naissance est obligatoire."))
         self._mobile_birth_year(self.birth_year)
         self.sudo().write({'onboarding_done': True})
+
+    # ── Fiche d'un membre vue par un autre (API mobile) ──────────────────────
+
+    def _mobile_nickname(self):
+        """Pseudonyme affiché aux autres membres (jamais le vrai nom quand un pseudonyme existe)."""
+        self.ensure_one()
+        return self.env['club_social_profile.profile']._display_name_for_user(self.user_id)
+
+    def _mobile_verified(self):
+        """Membre vérifié : année de naissance d'adulte confirmée (18 ans et plus)."""
+        self.ensure_one()
+        return bool(self.age_verified)
+
+    def _mobile_avatar_url(self):
+        """Adresse de la photo de profil pour l'application, ou ``None`` sans photo."""
+        self.ensure_one()
+        if not self.profile_image:
+            return None
+        base = self.env['ir.config_parameter'].sudo().get_str('web.base.url').rstrip('/')
+        return '%s/api/social/v1/users/%s/photo' % (base, self.user_id.id)

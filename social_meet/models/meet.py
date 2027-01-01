@@ -144,11 +144,12 @@ class SocialMeet(models.Model):
             return bool(self.participant_ids.filtered(
                 lambda p: p.user_id == user and p.state != 'refused'))
         if self.audience == 'connections':
+            # Connexion acceptée entre l'hôte et le membre, dans un sens ou l'autre.
             return bool(self.env['club_social_profile.connection'].sudo().search_count([
                 ('state', '=', 'accepted'),
                 '|',
-                ('requester_id', 'in', (self.host_user_id.id, user.id)),
-                ('addressee_id', 'in', (self.host_user_id.id, user.id)),
+                '&', ('user_id', '=', self.host_user_id.id), ('connected_user_id', '=', user.id),
+                '&', ('user_id', '=', user.id), ('connected_user_id', '=', self.host_user_id.id),
             ]))
         if self.audience == 'circles':
             circles = self.env['social_circles.circle'].sudo().search(
@@ -196,6 +197,53 @@ class SocialMeet(models.Model):
             'event_id': self.event_id.id or None,
             'channel_id': self.channel_id.id or None,
         }
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        meets = super().create(vals_list)
+        for meet in meets.sudo():
+            meet._notify_new_meet()
+        return meets
+
+    def _notify_new_meet(self):
+        """Notification in-app (``social_notifications``, type ``meet_new``) aux membres qui
+        peuvent voir la rencontre : connexions acceptées, cercles (les miens et ceux où je suis
+        rangé), relations acceptées, participants ; audience « members » : tout le réseau.
+        Jamais l'hôte. Sans ``social_notifications`` (ou sans le type), rien n'est fait.
+        """
+        self.ensure_one()
+        if 'club_social_profile.notification' not in self.env:
+            return
+        Notification = self.env['club_social_profile.notification'].sudo()
+        if 'meet_new' not in {code for code, _label in Notification._fields['type'].selection}:
+            return
+        host = self.host_user_id
+        if not host:
+            return
+        candidates = self.participant_ids.user_id
+        connections = self.env['club_social_profile.connection'].sudo().search([
+            ('state', '=', 'accepted'),
+            '|', ('user_id', '=', host.id), ('connected_user_id', '=', host.id),
+        ])
+        candidates |= connections.user_id | connections.connected_user_id
+        Circle = self.env['social_circles.circle'].sudo()
+        candidates |= Circle.search([('profile_id.user_id', '=', host.id)]).member_ids
+        candidates |= Circle.search([('member_ids', 'in', [host.id])]).profile_id.user_id
+        relations = self.env['social_relation.relation'].sudo().search([
+            ('state', '=', 'active'),
+            ('member_ids', 'any', [('user_id', '=', host.id), ('state', '=', 'accepted')]),
+        ])
+        candidates |= relations.accepted_user_ids
+        if self.audience == 'members':
+            candidates |= self.env['res.users'].sudo().search([]).filtered(
+                lambda u: u.active and u.has_group('social_base.group_social_user'))
+        recipients = (candidates - host).filtered(
+            lambda u: u.active and u.has_group('social_base.group_social_user') and self._check_social_access(u))
+        for user in recipients:
+            Notification._notify(
+                user_id=user.id, actor_id=host.id, notif_type='meet_new',
+                body=_("Une nouvelle rencontre est proposée."),
+                ref_model='social_meet.meet', ref_id=self.id)
 
     @api.model
     def _api_list(self, user=None):

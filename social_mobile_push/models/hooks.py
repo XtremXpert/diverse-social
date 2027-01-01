@@ -1,5 +1,7 @@
 from odoo import api, models
 
+from .push_queue import NOTIFIED_KINDS
+
 
 class DiscussChannel(models.Model):
     _inherit = 'discuss.channel'
@@ -52,6 +54,28 @@ class SocialRelationMember(models.Model):
                 approvers = relation.accepted_user_ids - member.approval_user_ids
                 if approvers:
                     Queue._enqueue(approvers, 'relation_proposal', relation=relation)
+
+
+class ClubSocialNotificationPush(models.Model):
+    """Toutes les notifications in-app qui sortent de la messagerie partent aussi sur le téléphone.
+
+    Même canal que les notifications du site (``club_social_profile.notification``) : publication
+    dans mon cercle ou une relation, commentaire ou réaction sur ma publication, invitation à un
+    groupe, nouvelle rencontre. Textes neutres (``BODIES``), jamais le nom ni le contenu.
+    """
+    _inherit = 'club_social_profile.notification'
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        notifications = super().create(vals_list)
+        Queue = self.env['social_mobile.push_queue']
+        for notif in notifications.sudo():
+            kind = notif._mobile_kind()
+            user = notif.user_id
+            if (kind in NOTIFIED_KINDS and user.active
+                    and user.has_group('social_base.group_social_user')):
+                Queue._enqueue(user, kind, author=notif.actor_id)
+        return notifications
 
 
 class ResUsersApikeys(models.Model):
