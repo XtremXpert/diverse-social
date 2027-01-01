@@ -138,3 +138,40 @@ class SocialGroup(models.Model):
         channel.sudo().write({'social_group_id': self.id, 'social_group_kind': 'other'})
         self.sudo()._sync_channel_members(channel, users)
         return channel.with_env(self.env)
+
+    # ── Conversation active d'un membre ──────────────────────────────────────
+
+    def _member_conversations(self, user):
+        """Conversations du groupe où ``user`` est membre, dans l'ordre d'affichage (lobby, admin,
+        puis les autres par activité récente)."""
+        self.ensure_one()
+        return self._ordered_conversations().filtered(
+            lambda c: user.partner_id in c.channel_member_ids.partner_id)
+
+    def _active_conversation(self, user):
+        """Conversation active du groupe pour ``user`` : la dernière qu'il a ouverte, à défaut le
+        lobby, à défaut la première conversation qu'il voit. Une conversation mémorisée que le
+        membre ne voit plus (il l'a quittée, il n'est plus administrateur) est ignorée."""
+        self.ensure_one()
+        visible = self._member_conversations(user)
+        stored = self.env['social_group.active_chat'].sudo().search([
+            ('group_id', '=', self.id), ('user_id', '=', user.id)], limit=1).channel_id
+        if stored and stored in visible:
+            return stored
+        return visible.filtered(lambda c: c.social_group_kind == 'lobby')[:1] or visible[:1]
+
+    def _set_active_conversation(self, user, channel):
+        """Mémorise la conversation active de ``user`` dans ce groupe (une seule ligne par membre
+        et par groupe). Refuse une conversation que le membre ne voit pas dans ce groupe."""
+        self.ensure_one()
+        channel = channel.sudo()
+        if channel not in self._member_conversations(user):
+            raise AccessError(_("Conversation introuvable."))
+        rows = self.env['social_group.active_chat'].sudo()
+        row = rows.search([('group_id', '=', self.id), ('user_id', '=', user.id)], limit=1)
+        if row:
+            if row.channel_id != channel:
+                row.write({'channel_id': channel.id})
+        else:
+            rows.create({'group_id': self.id, 'user_id': user.id, 'channel_id': channel.id})
+        return channel

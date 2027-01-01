@@ -148,6 +148,58 @@ class TestMobileGroupChats(HttpCase):
         self.assertEqual(self.call('POST', f'/groups/{group.id}/chats', self.a, {'name': "   "}).status_code, 400)
         self.assertEqual(len(group.channel_ids), 2, "aucune conversation créée par ces appels")
 
+    # ── Conversation active d'un groupe (GET /groups, GET/PATCH …/chats) ─────
+
+    def test_group_chats_carry_active_flag(self):
+        group = self._group()
+        lobby, admin = group.lobby_channel_id, group.admin_channel_id
+        chats = self.call('GET', f'/groups/{group.id}/chats', self.a).json()['chats']
+        self.assertEqual([(c['id'], c['active']) for c in chats], [(lobby.id, True), (admin.id, False)],
+                         "par défaut, le lobby est la conversation active")
+        self.assertEqual(self.call('GET', '/groups', self.a).json()['groups'][0]['active_chat_id'], lobby.id)
+
+    def test_member_chooses_the_active_conversation(self):
+        group = self._group()
+        lobby, admin = group.lobby_channel_id, group.admin_channel_id
+        res = self.call('PATCH', f'/groups/{group.id}/active-chat', self.a, {'chat_id': admin.id})
+        self.assertEqual(res.status_code, 200, res.text)
+        self.assertEqual(res.json(), {'active_chat_id': admin.id})
+
+        chats = self.call('GET', f'/groups/{group.id}/chats', self.a).json()['chats']
+        self.assertEqual([(c['id'], c['active']) for c in chats], [(lobby.id, False), (admin.id, True)])
+        self.assertEqual(self.call('GET', '/groups', self.a).json()['groups'][0]['active_chat_id'], admin.id)
+        # Le choix est propre à chacun : b reste sur le lobby, et ne voit toujours pas l'admin.
+        chats_b = self.call('GET', f'/groups/{group.id}/chats', self.b).json()['chats']
+        self.assertEqual([(c['id'], c['active']) for c in chats_b], [(lobby.id, True)])
+        self.assertEqual(self.call('GET', '/groups', self.b).json()['groups'][0]['active_chat_id'], lobby.id)
+        # Revenir au lobby se mémorise aussi.
+        self.assertEqual(self.call('PATCH', f'/groups/{group.id}/active-chat', self.a,
+                                   {'chat_id': lobby.id}).json(), {'active_chat_id': lobby.id})
+        self.assertEqual(self.call('GET', '/groups', self.a).json()['groups'][0]['active_chat_id'], lobby.id)
+
+    def test_active_chat_refuses_what_the_member_does_not_see(self):
+        group = self._group()
+        elsewhere = self._group("Ailleurs", members=(self.b,), admins=(self.b,))
+        # b n'est pas administrateur : la conversation admin du groupe ne lui est pas visible.
+        self.assertEqual(self.call('PATCH', f'/groups/{group.id}/active-chat', self.b,
+                                   {'chat_id': group.admin_channel_id.id}).status_code, 404)
+        # Une conversation d'un autre groupe.
+        self.assertEqual(self.call('PATCH', f'/groups/{group.id}/active-chat', self.a,
+                                   {'chat_id': elsewhere.lobby_channel_id.id}).status_code, 404)
+        # Groupe inconnu, membre qui n'est pas du groupe, corps invalide.
+        self.assertEqual(self.call('PATCH', '/groups/999999/active-chat', self.a,
+                                   {'chat_id': group.lobby_channel_id.id}).status_code, 404)
+        self.assertEqual(self.call('PATCH', f'/groups/{group.id}/active-chat', self.c,
+                                   {'chat_id': group.lobby_channel_id.id}).status_code, 404)
+        self.assertEqual(self.call('PATCH', f'/groups/{group.id}/active-chat', self.a, {}).status_code, 400)
+        self.assertEqual(self.call('PATCH', f'/groups/{group.id}/active-chat', self.a,
+                                   {'chat_id': 'lobby'}).status_code, 400)
+        # Rien n'a changé : le lobby reste la conversation active de b dans ce groupe.
+        groups_b = {g['id']: g for g in self.call('GET', '/groups', self.b).json()['groups']}
+        self.assertEqual(groups_b[group.id]['active_chat_id'], group.lobby_channel_id.id)
+        chats = self.call('GET', f'/groups/{group.id}/chats', self.b).json()['chats']
+        self.assertEqual([(c['id'], c['active']) for c in chats], [(group.lobby_channel_id.id, True)])
+
     def test_group_conversation_names_are_unique(self):
         group = self._group()
         self.assertEqual(self.call('POST', f'/groups/{group.id}/chats', self.a, {'name': "Souper"}).status_code, 200)

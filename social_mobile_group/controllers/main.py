@@ -34,15 +34,45 @@ class SocialMobileGroupApi(http.Controller):
     @http.route(f'{API}/groups/<int:group_id>/chats', methods=['GET'], **ROUTE)
     def group_chats(self, group_id):
         """Conversations du groupe que le membre voit : lobby, admin (s'il est administrateur),
-        puis les autres, de la plus active à la moins active."""
+        puis les autres, de la plus active à la moins active. Celle qui est la conversation active
+        du membre porte ``"active": true``."""
         if err := self._member_or_error():
             return err
         group = self._my_group(group_id)
         if not group:
             return error(404, 'not_found', "Groupe introuvable.")
         user = request.env.user
+        active = group._active_conversation(user)
         return json_response({
-            'chats': [c._mobile_payload(user) for c in group._visible_conversations(user)]})
+            'chats': [dict(c._mobile_payload(user), active=(c == active))
+                      for c in group._visible_conversations(user)]})
+
+    @http.route(f'{API}/groups/<int:group_id>/active-chat', methods=['PATCH'], **ROUTE)
+    def set_active_chat(self, group_id):
+        """Mémorise la conversation active du membre dans ce groupe : ``{"chat_id": <id>}``.
+
+        C'est la conversation qu'ouvre l'application quand on touche le groupe. Une conversation
+        que le membre ne voit pas dans ce groupe répond 404 (sans dire laquelle existe)."""
+        if err := self._member_or_error():
+            return err
+        body = json_body()
+        if body is None:
+            return error(400, 'invalid_json', "Corps JSON attendu.")
+        group = self._my_group(group_id)
+        if not group:
+            return error(404, 'not_found', "Groupe introuvable.")
+        chat_id = body.get('chat_id')
+        if not isinstance(chat_id, int) or isinstance(chat_id, bool):
+            return error(400, 'invalid', "Identifiant de conversation attendu.")
+        channel = request.env['discuss.channel'].sudo().browse(chat_id).exists()
+        try:
+            if not channel:
+                raise AccessError("Conversation introuvable.")
+            group.sudo()._set_active_conversation(request.env.user, channel)
+        except AccessError as e:
+            return error(404, 'not_found', str(e))
+        return json_response({'active_chat_id': channel.id})
+
 
     @http.route(f'{API}/groups/<int:group_id>/chats', methods=['POST'], **ROUTE)
     def create_chat(self, group_id):

@@ -32,6 +32,24 @@ Règles :
 - L'application mobile les liste avec les autres conversations (`social_mobile_chat`, `kind:
   "group"`) et par groupe dans `social_mobile_group`.
 
+## Conversation active d'un membre dans un groupe
+
+Chaque membre a, **par groupe**, une conversation active (`social_group.active_chat` : une ligne
+par groupe et par membre, `channel_id` sur la conversation) — celle où l'application arrive quand
+on touche le groupe. Elle se lit et s'écrit par `group._active_conversation(user)` et
+`group._set_active_conversation(user, channel)` :
+
+- **Défaut** : le lobby du groupe (aucune ligne tant que le membre n'a rien choisi). À défaut de
+  lobby, la première conversation qu'il voit. Un groupe sans conversation visible n'a rien.
+- **`_set_active_conversation`** refuse (`AccessError`) une conversation que le membre ne voit pas
+  dans ce groupe — conversation d'un autre groupe, conversation `admin` pour qui n'est pas
+  administrateur. Choisir deux fois met la même ligne à jour, sans en créer une seconde.
+- **Repli à la lecture** : une conversation mémorisée qui n'est plus visible du membre (il l'a
+  quittée, il n'est plus administrateur) est ignorée et la conversation active redevient le lobby.
+  La ligne n'est pas supprimée pour autant : elle sert de nouveau si le membre y revient.
+- **Suppression du groupe** (ou de la conversation) : la ligne part avec (`ondelete cascade`).
+- Une ligne ne peut pointer que sur une conversation du groupe (`@api.constrains`).
+
 ## Montée de version 20.0.2.0.0 (groupes existants)
 
 `social_group.group.channel_id` (many2one, un seul canal par groupe) n'est plus stocké. La

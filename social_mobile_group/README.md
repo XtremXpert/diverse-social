@@ -20,15 +20,24 @@ admin, autres).
 - Les conversations d'un groupe restent des conversations ordinaires de l'API chat : `/chats`,
   `/chats/<id>/messages`, etc. fonctionnent dessus, et leur résumé porte `group_id` et
   `group_kind` (`lobby` | `admin` | `other`, `null` hors d'un groupe).
+- **Conversation active** : par groupe et par membre, la dernière conversation qu'il a ouverte
+  (`social_group.active_chat`, voir `social_group_discuss`) ; par défaut le lobby du groupe.
+  C'est celle qu'ouvre l'application quand on touche le groupe : `GET /groups/<id>/chats` la
+  marque `"active": true` et `GET /groups` en donne l'identifiant (`active_chat_id`). L'application
+  la change avec `PATCH /groups/<id>/active-chat`. Le choix de l'un ne change pas celui des autres.
 
 ## API (`/api/social/v1`, clé de portée `social_mobile`, membres du réseau)
 
 | Méthode | Chemin | Corps | Réponse |
 |---|---|---|---|
 | `GET` | `/groups` | | `{"groups": [...]}` — du plus actif au moins actif, puis par nom |
-| `GET` | `/groups/<id>/chats` | | `{"chats": [...]}` — lobby, admin, puis les autres par activité récente |
+| `GET` | `/groups/<id>/chats` | | `{"chats": [...]}` — lobby, admin, puis les autres par activité récente ; la conversation active porte `"active": true` |
+| `PATCH` | `/groups/<id>/active-chat` | `{"chat_id"}` | `{"active_chat_id"}` ; `404 not_found` si la conversation n'est pas une de celles que le membre voit dans ce groupe, `400 invalid` sans identifiant |
 | `POST` | `/groups/<id>/chats` | `{"name"}` | `{"chat"}` ; `403 refused` si le membre n'est pas administrateur, `400 invalid` sans nom |
 
 Groupe : `{"id", "name", "description", "member_count", "is_admin", "conversation_count", "unread",
-"last_activity"}`. Conversation : le résumé de `social_mobile_chat` plus `group_id` et
-`group_kind`. `last_activity` : la plus récente des conversations que le membre voit.
+"last_activity", "active_chat_id"}`. Conversation : le résumé de `social_mobile_chat` plus
+`group_id` et `group_kind` ; dans `GET /groups/<id>/chats`, plus `active` (vrai pour une seule :
+la conversation active du membre). `last_activity` : la plus récente des conversations que le
+membre voit. `active_chat_id` : la conversation active du membre dans le groupe (`null` si le
+groupe n'a aucune conversation visible pour lui).

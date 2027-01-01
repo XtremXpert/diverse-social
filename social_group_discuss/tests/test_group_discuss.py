@@ -196,3 +196,75 @@ class TestGroupDiscuss(TransactionCase):
         _post_init_hook(self.env)
         self.assertTrue(group.admin_channel_id, "la conversation admin manquante est créée")
         self.assertTrue(group.lobby_channel_id)
+
+    # ── Conversation active d'un membre dans un groupe ───────────────────────
+
+    def active_rows(self, group, user):
+        return self.env['social_group.active_chat'].sudo().search([
+            ('group_id', '=', group.id), ('user_id', '=', user.id)])
+
+    def test_active_conversation_defaults_to_lobby(self):
+        group = self._group()
+        lobby = group.lobby_channel_id
+        self.assertEqual(group._active_conversation(self.a), lobby)
+        self.assertEqual(group._active_conversation(self.b), lobby,
+                         "sans conversation choisie, le lobby du groupe")
+        self.assertFalse(self.active_rows(group, self.a), "aucune ligne tant que rien n'est choisi")
+
+    def test_set_active_conversation_is_remembered_per_member(self):
+        group = self._group()
+        lobby = group.lobby_channel_id
+        other = group.with_user(self.a)._create_conversation("Souper de samedi")
+        group._set_active_conversation(self.a, other)
+        self.assertEqual(group._active_conversation(self.a), other)
+        self.assertEqual(group._active_conversation(self.b), lobby,
+                         "le choix de a ne change pas celui de b")
+        # Choisir deux fois (la même, puis une autre) ne crée jamais une seconde ligne.
+        group._set_active_conversation(self.a, other)
+        group._set_active_conversation(self.a, lobby)
+        self.assertEqual(len(self.active_rows(group, self.a)), 1)
+        self.assertEqual(self.active_rows(group, self.a).channel_id, lobby)
+        self.assertEqual(group._active_conversation(self.a), lobby)
+        # Chaque groupe a sa conversation active pour un même membre.
+        elsewhere = self._group(name="Ailleurs")
+        elsewhere._set_active_conversation(self.a, elsewhere.lobby_channel_id)
+        self.assertEqual(group._active_conversation(self.a), lobby)
+        self.assertEqual(len(self.active_rows(group, self.a)), 1)
+        self.assertEqual(len(self.active_rows(elsewhere, self.a)), 1)
+
+    def test_active_conversation_must_be_one_the_member_sees(self):
+        group = self._group()
+        with self.assertRaises(AccessError):
+            group._set_active_conversation(self.b, group.admin_channel_id)  # b n'est pas administrateur
+        elsewhere = self._group(name="Ailleurs", members=(self.b,), admins=(self.b,))
+        with self.assertRaises(AccessError):
+            group._set_active_conversation(self.a, elsewhere.lobby_channel_id)
+        self.assertFalse(self.active_rows(group, self.b), "refus : aucune conversation mémorisée")
+
+    def test_admin_conversation_can_be_active_for_an_admin(self):
+        group = self._group()
+        group._set_active_conversation(self.a, group.admin_channel_id)
+        self.assertEqual(group._active_conversation(self.a), group.admin_channel_id)
+
+    def test_active_conversation_falls_back_to_lobby(self):
+        group = self._group()
+        other = group.with_user(self.a)._create_conversation("Souper")
+        group._set_active_conversation(self.a, other)
+        # a n'est plus membre de cette conversation (retiré à la main) : retour au lobby.
+        other.sudo().channel_member_ids.filtered(lambda m: m.partner_id == self.a.partner_id).unlink()
+        self.assertEqual(group._active_conversation(self.a), group.lobby_channel_id,
+                         "une conversation qu'on ne voit plus ne reste pas active")
+        # b devient administrateur, choisit l'admin, puis cesse de l'être : retour au lobby.
+        group.write({'admin_ids': [(4, self.b.id)]})
+        group._set_active_conversation(self.b, group.admin_channel_id)
+        self.assertEqual(group._active_conversation(self.b), group.admin_channel_id)
+        group.write({'admin_ids': [(3, self.b.id)]})
+        self.assertEqual(group._active_conversation(self.b), group.lobby_channel_id)
+
+    def test_active_conversation_removed_with_the_group(self):
+        group = self._group()
+        group._set_active_conversation(self.a, group.lobby_channel_id)
+        self.assertEqual(len(self.active_rows(group, self.a)), 1)
+        group.unlink()
+        self.assertFalse(self.env['social_group.active_chat'].sudo().search([('user_id', '=', self.a.id)]),
+                         "le groupe supprimé emporte la conversation active de ses membres")
