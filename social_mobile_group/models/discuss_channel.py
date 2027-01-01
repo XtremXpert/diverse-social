@@ -22,7 +22,8 @@ class SocialGroup(models.Model):
 
     def _mobile_group_payload(self, user):
         """Un groupe vu de l'application mobile : son nom, combien il a de conversations **pour ce
-        membre** (la conversation des administrateurs n'est comptée que pour eux), ses non-lus."""
+        membre** (la conversation des administrateurs n'est comptée que pour eux), ses non-lus, et
+        la conversation active où l'application arrive quand on touche le groupe."""
         self.ensure_one()
         channels = self._visible_conversations(user)
         mine = channels.channel_member_ids.filtered(lambda m: m.partner_id == user.partner_id)
@@ -36,11 +37,11 @@ class SocialGroup(models.Model):
             'conversation_count': len(channels),
             'unread': sum(mine.mapped('message_unread_counter')),
             'last_activity': iso(max(dates)) if dates else None,
+            'active_chat_id': self._active_conversation(user).id or None,
         }
 
     def _visible_conversations(self, user):
         """Conversations du groupe où ``user`` est membre, dans l'ordre d'affichage (lobby, admin,
         puis les autres par activité récente)."""
         self.ensure_one()
-        return self._ordered_conversations().filtered(
-            lambda c: user.partner_id in c.channel_member_ids.partner_id)
+        return self._member_conversations(user)
