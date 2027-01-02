@@ -7,7 +7,10 @@ class TestQuickExit(HttpCase):
 
     def test_quick_exit_button_on_portal(self):
         self.authenticate('admin', 'admin')
-        resp = self.url_open('/my')
+        # Pas /my : social_age_gate y redirige vers /age-verify tant que le
+        # profil n'a pas passé le contrôle 18+ (cas d'une base de test où
+        # l'age gate est installé). /my/profile/edit n'est pas gaté.
+        resp = self.url_open('/my/profile/edit')
         self.assertEqual(resp.status_code, 200)
         self.assertIn(b'social_quick_exit', resp.content)
 
