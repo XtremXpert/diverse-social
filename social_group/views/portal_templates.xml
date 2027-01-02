@@ -2,8 +2,7 @@
 <odoo>
 
     <template id="portal_group_list" name="Groups">
-        <t t-call="portal.portal_layout">
-            <t t-set="breadcrumbs_searchbar" t-value="True"/>
+        <t t-call="portal.portal_layout" breadcrumbs_searchbar="True">
             <t t-call="portal.portal_searchbar" title.translate="Groupes de la communauté"/>
             <div class="container mt-3">
 

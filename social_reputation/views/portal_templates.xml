@@ -5,7 +5,6 @@
     <!-- ══ Page parrainages ════════════════════════════════════════════════ -->
     <template id="portal_my_vouching" name="Mes parrainages">
         <t t-call="portal.portal_layout">
-            <t t-set="breadcrumbs_searchbar" t-value="False"/>
 
             <div class="container py-4" style="max-width:780px;">
                 <h1 class="mb-4" style="font-size:1.5rem; color:#1a1a2e;">🏅 Parrainages</h1>

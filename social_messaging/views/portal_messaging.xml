@@ -22,7 +22,6 @@
     <!-- ══ Conversations list ════════════════════════════════════════════ -->
     <template id="portal_messages_list" name="My Messages">
         <t t-call="portal.portal_layout">
-            <t t-set="breadcrumbs_searchbar" t-value="False"/>
 
             <div class="container py-4" style="max-width:700px;">
                 <h1 class="mb-4" style="font-size:1.5rem; color:#1a1a2e;">
@@ -90,7 +89,6 @@
     <!-- ══ Thread view ═══════════════════════════════════════════════════ -->
     <template id="portal_messages_thread" name="Conversation">
         <t t-call="portal.portal_layout">
-            <t t-set="breadcrumbs_searchbar" t-value="False"/>
 
             <div class="container py-4" style="max-width:700px;">
 

@@ -14,7 +14,6 @@
 
     <template id="portal_gallery_list" name="Galeries">
         <t t-call="portal.portal_layout">
-            <t t-set="breadcrumbs_searchbar" t-value="False"/>
             <t t-call="portal.portal_searchbar" title.translate="Galeries"/>
             <div class="container mt-4">
                 <t t-if="not galleries">
@@ -49,7 +48,6 @@
 
     <template id="portal_gallery_detail" name="Galerie – détail">
         <t t-call="portal.portal_layout">
-            <t t-set="breadcrumbs_searchbar" t-value="False"/>
             <nav aria-label="breadcrumb" class="container mt-3">
                 <ol class="breadcrumb">
                     <li class="breadcrumb-item"><a href="/gallery">Galeries</a></li>
@@ -187,7 +185,6 @@
 
     <template id="portal_my_gallery" name="Mes photos">
         <t t-call="portal.portal_layout">
-            <t t-set="breadcrumbs_searchbar" t-value="False"/>
 
             <div class="container mt-3">
 
