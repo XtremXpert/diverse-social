@@ -148,3 +148,42 @@ class TestSocialMeet(TransactionCase):
         meet = self._create_meet()
         with self.assertRaises(ValidationError):
             meet._api_publish()
+
+    # ── Fil de discussion de la rencontre ────────────────────────────────────
+
+    def test_channel_created_once(self):
+        meet = self._create_meet()
+        channel = meet._create_channel()
+        self.assertEqual(meet.channel_id, channel)
+        self.assertIn(self.host.partner_id, channel.channel_member_ids.partner_id)
+        self.assertEqual(meet._create_channel(), channel)
+
+    def test_join_and_leave_move_channel_members(self):
+        meet = self._create_meet()
+        meet._create_channel()
+        self._invite(meet, self.guest)
+        meet._api_join(self.guest)
+        self.assertIn(self.guest.partner_id, meet.channel_id.channel_member_ids.partner_id)
+        meet._api_leave(self.guest)
+        self.assertNotIn(self.guest.partner_id, meet.channel_id.channel_member_ids.partner_id)
+
+    def test_expire_archives_channel(self):
+        meet = self._create_meet()
+        channel = meet._create_channel()
+        past = fields.Datetime.now() - datetime.timedelta(hours=4)
+        self.env.cr.execute(
+            "UPDATE social_meet_meet SET date_start = %s, date_end = %s WHERE id = %s",
+            (past, past + datetime.timedelta(hours=3), meet.id))
+        meet.invalidate_recordset()
+        self.env['social_meet.meet']._cron_expire()
+        self.assertFalse(channel.active)
+
+    def test_api_create_accepts_iso_string(self):
+        # _api_create exige une position partagée pour une rencontre planifiée.
+        self.env['social_nearby.position'].sudo().create({
+            'user_id': self.host.id, 'cell_lat': 45.5019, 'cell_lon': -73.5674})
+        start = (fields.Datetime.now() + datetime.timedelta(days=2)).strftime('%Y-%m-%dT%H:%M:%SZ')
+        meet = self.env['social_meet.meet'].with_user(self.host).sudo()._api_create(
+            start, hours=3, kind='planned', audience='connections')
+        self.assertEqual(meet.kind, 'planned')
+        self.assertTrue(meet.date_start)
