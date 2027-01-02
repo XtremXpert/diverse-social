@@ -38,12 +38,23 @@ négociation servent l'appel vidéo depuis la messagerie du portail (`/my/messag
 
 | Méthode | Chemin | Corps | Réponse |
 |---|---|---|---|
-| `GET` | `/chats/<id>/call` | | `{"call"}` |
+| `GET` | `/chats/<id>/call` | | lobby + `{"call"}` (ci-dessous) |
 | `POST` | `/chats/<id>/call/join` | | `{"session_id", "server": {"url", "channel_uuid", "token"}, "ice_servers", "call"}` ; `403`, `503 call_unavailable` |
 | `POST` | `/chats/<id>/call/ping` | `{"session_id"}` | `{"call"}` ; `410 call_ended` |
 | `POST` | `/chats/<id>/call/mute` | `{"session_id", "muted"}` | `{"call"}` ; `410 call_ended` |
 | `POST` | `/chats/<id>/call/leave` | `{"session_id"}` | `{"call"}` |
 | `POST` | `/chats/<id>/call/decline` | | `{"call"}` |
+
+**Lobby d'appel** (clés de premier niveau de `GET /chats/<id>/call`) : `{"state": "idle"|"ringing"|"active", "channel_id", "waiting": [{"user_id", "nickname"}], "participants": [{"user_id", "nickname", "camera": bool}], "count"}`.
+
+- `state` : `ringing` quand l'appel sonne pour ce membre, `active` si un appel est en cours,
+  `idle` sinon.
+- `waiting` : les **autres** membres qui regardent la conversation en ce moment sans être dans
+  l'appel (présence relevée par `social_mobile_chat`, 15 s).
+- `participants` : les sessions d'appel (`discuss.channel.rtc.session`), avec l'état de leur
+  caméra (`camera` = `is_camera_on`) ; `count` = nombre de participants dans l'appel.
+- L'entrée n'est jamais automatique : l'application montre ce lobby avant d'entrer.
+  La clé `call` (ancienne forme, ci-dessous) reste dans la réponse pour les versions installées.
 
 Appel : `{"active", "participant_count", "ringing", "participants": [{"session_id", "name", "is_self", "is_muted"}], "involved_count", "alone_prompt", "alone_timeout"}`.
 `alone_prompt` est vrai quand l'application est seule dans un appel de groupe (plus de deux personnes impliquées, voir

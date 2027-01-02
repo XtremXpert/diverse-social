@@ -4,7 +4,8 @@ Document de négociation co-rédigé par deux membres connectés : limites, dés
 
 ## Fonctionnement
 
-- Dans le portail, **My Network → Negotiations** (`/my/negotiation`) liste les documents de la personne. Une carte « Négociations » s'ajoute aussi à `/my`.
+- Dans le portail, **My Network → Negotiations** (`/my/negotiations`, l'ancienne adresse `/my/negotiation` reste servie) liste les documents de la personne. Une carte « Négociations » s'ajoute aussi à `/my`.
+- Catégories : limite dure, limite douce, hors de la table (`off_table`), désir, garde-fou / aftercare, autre. Un document peut être **personnel** (sans partenaire : la fiche « désirs et limites » de l'application mobile, voir `social_mobile_negotiation`) — il n'apparaît pas dans la liste du portail. Le champ `relationship_status` porte la situation décrite par le membre.
 - On crée un document avec une connexion acceptée seulement (`club_social_profile.connection`). Un document à soi-même est refusé.
 - L'initiateur ajoute ou retire des éléments tant que le document est en brouillon. Catégories : limite dure, limite douce, désir, garde-fou / aftercare, autre.
 - Cycle : brouillon → partagé → en révision → actif → archivé. L'initiateur partage; la première réponse du partenaire passe le document en révision.

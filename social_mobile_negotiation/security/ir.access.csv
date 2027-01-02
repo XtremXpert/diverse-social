@@ -1,0 +1,4 @@
+id,name,model_id,group_id/id,operation,domain
+access_negotiation_share_user,social_mobile_negotiation.share user,social_mobile_negotiation.share,social_base.group_social_user,crud,
+access_negotiation_share_system,social_mobile_negotiation.share system,social_mobile_negotiation.share,base.group_system,crud,
+rule_negotiation_share_members,Partage visible des membres de la conversation,social_mobile_negotiation.share,social_base.group_social_user,crud,"[('channel_id.channel_member_ids.partner_id', '=', user.partner_id.id)]"

@@ -32,16 +32,39 @@ class SocialMobileFeedApi(http.Controller):
     # ── Fil et publication ──────────────────────────────────────────────────
 
     @http.route(f'{API}/posts', methods=['GET'], **ROUTE)
-    def list_posts(self, limit=None, offset=None, **_kw):
+    def list_posts(self, limit=None, offset=None, intent=None, group=None, **_kw):
+        """Fil paginé ; ``?intent=<code>`` (party, seeking, share, question) et ``?group=<id>`` filtrent."""
         if err := self._member_or_error():
             return err
         try:
             limit = int(limit) if limit else None
             offset = int(offset) if offset else None
-        except ValueError:
+            group_id = int(group) if group not in (None, '') else None
+        except (TypeError, ValueError):
             return error(400, 'invalid', "Paramètre invalide.")
+        intent = (intent or '').strip() or None
+        if intent and not self._intent_category(intent):
+            return error(400, 'invalid', "Intention inconnue.")
         user = request.env.user
-        return json_response({'posts': request.env['social_base.post']._mobile_posts(user, limit=limit, offset=offset)})
+        return json_response({'posts': request.env['social_base.post']._mobile_posts(
+            user, limit=limit, offset=offset, intent=intent, group_id=group_id)})
+
+    def _intent_category(self, code):
+        return request.env['social_post_categories.category'].sudo().search(
+            [('code', '=', code), ('active', '=', True)], limit=1)
+
+    def _group_or_error(self, user, group_id):
+        """Le groupe ``group_id`` si le membre y publie et en fait partie ; sinon une réponse d'erreur."""
+        if group_id is None:
+            return True, None
+        if isinstance(group_id, bool) or not isinstance(group_id, int):
+            return False, error(400, 'invalid', "Groupe invalide.")
+        group = request.env['social_group.group'].sudo().browse(group_id).exists()
+        if not group:
+            return False, error(404, 'not_found', "Groupe introuvable.")
+        if user not in group.member_ids:
+            return False, error(403, 'refused', "Vous devez être membre du groupe pour y publier.")
+        return True, None
 
     @http.route(f'{API}/posts', methods=['POST'], **ROUTE)
     def create_post(self):
@@ -62,11 +85,23 @@ class SocialMobileFeedApi(http.Controller):
         name = body.get('name') if isinstance(body.get('name'), str) else None
         visibility = body.get('visibility') if isinstance(body.get('visibility'), str) else None
         text = body.get('body') if isinstance(body.get('body'), str) else ''
+        intent = body.get('intent')
+        if intent in (None, ''):
+            intent = None
+        elif not isinstance(intent, str):
+            return error(400, 'invalid', "Intention invalide.")
+        group_id = body.get('group_id')
         user = request.env.user
 
         def run():
+            if intent and not self._intent_category(intent):
+                return error(400, 'invalid', "Intention inconnue.")
+            ok, refusal = self._group_or_error(user, group_id)
+            if not ok:
+                return refusal
             post = request.env['social_base.post']._mobile_create_post(
-                user, text, visibility=visibility, name=name, data=data)
+                user, text, visibility=visibility, name=name, data=data,
+                intent=intent, group_id=group_id)
             return json_response({'post': post._mobile_payload(user)}, status=201)
         return self._run(run)
 

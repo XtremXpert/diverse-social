@@ -1,8 +1,11 @@
-from odoo import _, models
+import datetime
+
+from odoo import _, fields, models
 from odoo.exceptions import UserError
 
 from odoo.addons.mail.tools import discuss
 from odoo.addons.social_calling_discuss.models.discuss_channel import ALONE_PROMPT_SECONDS
+from odoo.addons.social_mobile_chat.models.discuss_channel import PRESENT_SECONDS
 
 
 class CallUnavailable(UserError):
@@ -66,6 +69,52 @@ class DiscussChannel(models.Model):
             alone_prompt=channel._social_call_alone_prompt(own_session),
             alone_timeout=ALONE_PROMPT_SECONDS,
         )
+
+    def _mobile_call_lobby(self, user):
+        """Lobby d'appel, avant d'entrer : qui attend, combien sont dans l'appel, caméra.
+
+        ``state`` : ``ringing`` si l'appel sonne pour ce membre, ``active`` si un appel est en
+        cours, ``idle`` sinon. ``waiting`` : les autres membres qui regardent la conversation en
+        ce moment sans être dans l'appel (présence relevée par l'application mobile).
+        ``participants`` : les sessions d'appel, avec l'état de leur caméra. L'entrée n'est jamais
+        automatique : la réponse donne tout ce qu'il faut pour l'écran d'avant l'appel.
+        """
+        channel, member = self._mobile_call_member(user)
+        Profile = self.env['club_social_profile.profile'].sudo()
+        sessions = channel.rtc_session_ids
+        in_call = sessions.channel_member_id
+        participants = []
+        for session in sessions:
+            other = session.partner_id.user_ids[:1]
+            participants.append({
+                'user_id': other.id if other else None,
+                'nickname': Profile._display_name_for_user(other) if other
+                            else (session.partner_id.name or ''),
+                'camera': bool(session.is_camera_on),
+            })
+        limit = fields.Datetime.now() - datetime.timedelta(seconds=PRESENT_SECONDS)
+        waiting = []
+        for other_member in channel.channel_member_ids:
+            if other_member == member or other_member in in_call:
+                continue
+            if not (other_member.mobile_present_at and other_member.mobile_present_at >= limit):
+                continue
+            other = other_member.partner_id.user_ids[:1]
+            if other:
+                waiting.append({'user_id': other.id, 'nickname': Profile._display_name_for_user(other)})
+        if member.rtc_inviting_session_id:
+            state = 'ringing'
+        elif sessions:
+            state = 'active'
+        else:
+            state = 'idle'
+        return {
+            'state': state,
+            'channel_id': channel.id,
+            'waiting': waiting,
+            'participants': participants,
+            'count': len(participants),
+        }
 
     def _mobile_call_session(self, user, session_id):
         channel, member = self._mobile_call_member(user)

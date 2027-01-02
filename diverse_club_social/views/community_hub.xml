@@ -78,7 +78,7 @@
 
                                         <!-- NEGOTIATIONS -->
                                         <div class="col-lg-6 col-xl-4">
-                                            <a href="/my/negotiations" class="text-decoration-none">
+                                            <a href="/my/negotiation" class="text-decoration-none">
                                                 <div class="card h-100 border-0 shadow-sm hover-lift">
                                                     <div class="card-body text-center py-5">
                                                         <div class="mb-3" style="font-size: 3rem;">📋</div>

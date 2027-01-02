@@ -2,7 +2,7 @@
 <odoo>
     <record id="menu_social_negotiation" model="website.menu">
         <field name="name">Negotiations</field>
-        <field name="url">/my/negotiation</field>
+        <field name="url">/my/negotiations</field>
         <field name="parent_id" ref="club_social_profile.menu_my_network_root"/>
         <field name="sequence">40</field>
     </record>

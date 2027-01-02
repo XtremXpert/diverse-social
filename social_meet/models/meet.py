@@ -209,6 +209,51 @@ class SocialMeet(models.Model):
         return meets.filtered(
             lambda m: m.host_user_id == user or m._check_social_access(user))
 
+    # ── Historique ───────────────────────────────────────────────────────────
+
+    @api.model
+    def _api_history(self, user=None, limit=50):
+        """Mes rencontres passées : celles où j'ai été hôte ou inscrit, même si j'en suis parti."""
+        user = user or self.env.user
+        now = fields.Datetime.now()
+        meets = self.sudo().search([
+            '&',
+            '|', ('host_user_id', '=', user.id), ('participant_ids.user_id', '=', user.id),
+            '|', ('date_end', '<=', now), ('state', 'in', ('cancelled', 'expired')),
+        ], order='date_start desc, id desc', limit=limit)
+        return [meet._mobile_history_item(user) for meet in meets]
+
+    def _mobile_history_item(self, user):
+        """Entrée de GET /meets/history (la date est convertie par le contrôleur)."""
+        self.ensure_one()
+        meet = self.sudo()
+        Profile = self.env['club_social_profile.profile'].sudo()
+        joined = meet.participant_ids.filtered(lambda p: p.state == 'joined')
+        mine = meet.participant_ids.filtered(lambda p: p.user_id == user)[:1]
+        return {
+            'id': meet.id,
+            'kind': meet.kind,
+            'title': meet._event_name(),
+            'when': meet.date_start,
+            'place': meet._mobile_place(),
+            'participants': [Profile._display_name_for_user(p.user_id) for p in joined],
+            'i_attended': meet.host_user_id == user or bool(mine and mine.state == 'joined'),
+        }
+
+    def _mobile_place(self):
+        """Lieu lisible d'une rencontre passée : lieu nommé, sinon ville de l'hôte, sinon la case."""
+        self.ensure_one()
+        meet = self.sudo()
+        if meet.safe_zone_id:
+            return meet.safe_zone_id.name
+        profile = self.env['club_social_profile.profile'].sudo().search(
+            [('user_id', '=', meet.host_user_id.id)], limit=1)
+        if profile and profile.city:
+            return profile.city
+        if meet.cell_lat or meet.cell_lon:
+            return "%.3f, %.3f" % (meet.cell_lat, meet.cell_lon)
+        return None
+
     def _sync_full_state(self):
         for meet in self:
             if meet.state in ('cancelled', 'expired'):
@@ -230,10 +275,12 @@ class SocialMeet(models.Model):
         if kind not in ('now', 'planned'):
             raise ValidationError(_("Type de rencontre inconnu."))
 
-        # Lieu : la case de la position courante, un point choisi, ou une Safe Zone.
+        # Lieu : la case de la position courante, un point choisi, ou une Safe Zone. Pour une
+        # rencontre spontanée (« partant·e ce soir »), le lieu reste facultatif : aucun lieu n'est
+        # alors enregistré, et la réponse n'en invente pas.
         position = self.env['social_nearby.position'].sudo().search(
             [('user_id', '=', self.env.uid)], limit=1)
-        if not position and not safe_zone_id:
+        if kind == 'planned' and not position and not safe_zone_id:
             raise ValidationError(_(
                 "Partagez votre zone pour proposer une rencontre."))
         spot = (position.cell_lat, position.cell_lon) if position else (0.0, 0.0)
@@ -254,9 +301,12 @@ class SocialMeet(models.Model):
             audience = audience or 'nearby'
         else:
             if isinstance(date_start, str):
+                # Les applications envoient de l'ISO 8601 (« 2027-01-02T20:00:00Z ») ; Odoo stocke
+                # du naïf UTC. fields.Datetime.to_datetime n'accepte que « YYYY-MM-DD HH:MM:SS ».
+                raw = date_start.strip().replace('Z', '+00:00')
                 try:
-                    start = fields.Datetime.to_datetime(date_start)
-                except (TypeError, ValueError):
+                    start = datetime.datetime.fromisoformat(raw)
+                except ValueError:
                     raise ValidationError(_("Date de début invalide (format ISO attendu)."))
                 if start.tzinfo:
                     start = start.astimezone(datetime.timezone.utc).replace(tzinfo=None)
@@ -284,12 +334,24 @@ class SocialMeet(models.Model):
         return meet
 
     def _api_join(self, user=None):
+        """Se présenter à une rencontre.
+
+        Une rencontre spontanée inscrit directement ; une rencontre planifiée crée une demande
+        (état ``pending``) que l'hôte accepte ou refuse — « approbation facultative de l'hôte ».
+        """
         self.ensure_one()
         user = user or self.env.user
         if not self._check_social_access(user):
             raise ValidationError(_("Rencontre introuvable."))
         participant = self.participant_ids.filtered(lambda p: p.user_id == user)
         if participant and participant.state == 'joined':
+            return participant
+        if self.kind == 'planned' and user != self.host_user_id:
+            if participant:
+                participant.sudo().write({'state': 'pending'})
+            else:
+                participant = self.env['social_meet.participant'].sudo().create({
+                    'meet_id': self.id, 'user_id': user.id, 'role': 'guest', 'state': 'pending'})
             return participant
         # La limite de places vaut aussi pour un membre qui revient (left -> joined).
         if self.seats_max and len(self._joined_participants()) >= self.seats_max:
@@ -300,6 +362,39 @@ class SocialMeet(models.Model):
             participant = self.env['social_meet.participant'].sudo().create({
                 'meet_id': self.id, 'user_id': user.id, 'role': 'guest'})
         self._sync_full_state()
+        return participant
+
+    def _api_pending_request(self, user, request_user_id):
+        """La demande en attente de ``request_user_id`` ; seul l'hôte la traite."""
+        self.ensure_one()
+        if user != self.host_user_id:
+            raise ValidationError(_("Seul l'hôte accepte ou refuse les demandes."))
+        try:
+            request_user_id = int(request_user_id)
+        except (TypeError, ValueError):
+            return self.env['social_meet.participant']
+        return self.participant_ids.filtered(
+            lambda p: p.user_id.id == request_user_id and p.state == 'pending')
+
+    def _api_accept_request(self, user, request_user_id):
+        """L'hôte accepte la demande : le membre est inscrit (places vérifiées)."""
+        self.ensure_one()
+        participant = self._api_pending_request(user, request_user_id)
+        if not participant:
+            raise ValidationError(_("Aucune demande en attente pour ce membre."))
+        if self.seats_max and len(self._joined_participants()) >= self.seats_max:
+            raise ValidationError(_("Cette rencontre est complète."))
+        participant.sudo().write({'state': 'joined'})
+        self._sync_full_state()
+        return participant
+
+    def _api_decline_request(self, user, request_user_id):
+        """L'hôte refuse la demande : le membre n'est pas inscrit."""
+        self.ensure_one()
+        participant = self._api_pending_request(user, request_user_id)
+        if not participant:
+            raise ValidationError(_("Aucune demande en attente pour ce membre."))
+        participant.sudo().write({'state': 'refused'})
         return participant
 
     def _api_leave(self, user=None):
@@ -392,6 +487,7 @@ class SocialMeetParticipant(models.Model):
     ], default='guest', required=True)
     state = fields.Selection([
         ('joined', 'Inscrit'),
+        ('pending', 'Demande en attente'),
         ('left', 'Parti'),
         ('refused', 'Refusé'),
     ], default='joined', required=True, index=True)

@@ -127,12 +127,20 @@ class SocialPost(models.Model):
     # ── Lectures ────────────────────────────────────────────────────────────
 
     @api.model
-    def _mobile_posts(self, user, limit=None, offset=None):
-        """Fil des publications visibles par ``user``, de la plus récente à la plus ancienne."""
+    def _mobile_posts(self, user, limit=None, offset=None, intent=None, group_id=None):
+        """Fil des publications visibles par ``user``, de la plus récente à la plus ancienne.
+
+        ``intent`` : code de catégorie (party, seeking, share, question) ; ``group_id`` : un groupe
+        dont le membre fait partie (une publication de groupe n'est visible que de ses membres).
+        """
         limit = max(1, min(int(limit or PAGE_SIZE), MAX_PAGE))
         offset = max(0, int(offset or 0))
         Post = self.sudo()
         domain = Post._visibility_domain(user, **self._mobile_visibility_params(user))
+        if intent:
+            domain.append(('category_id.code', '=', intent))
+        if group_id:
+            domain.append(('group_id', '=', int(group_id)))
         posts = Post.search(domain, order='create_date desc, id desc', limit=limit, offset=offset)
         return [p._mobile_payload(user) for p in posts]
 
@@ -142,11 +150,18 @@ class SocialPost(models.Model):
         post = self.sudo()
         author = post.author_id
         reaction = post.reaction_ids.filtered(lambda r: r.user_id.id == user.id)[:1]
+        author_name = Profile._display_name_for_user(author) if author else ''
+        category = post.category_id
         return {
             'id': post.id,
             'body': (html2plaintext(post.content or '') or '').strip(),
             'author_user_id': author.id,
-            'author_name': Profile._display_name_for_user(author) if author else '',
+            'author_name': author_name,
+            # Contrat du fil par intention : author, created_at, intent, group_id.
+            'author': author_name,
+            'created_at': iso(post.create_date),
+            'intent': category.code if category else None,
+            'group_id': post.group_id.id or None,
             'is_mine': author.id == user.id,
             'date': iso(post.create_date),
             'visibility': post.visibility,
@@ -195,11 +210,13 @@ class SocialPost(models.Model):
     # ── Écritures ───────────────────────────────────────────────────────────
 
     @api.model
-    def _mobile_create_post(self, user, text, visibility=None, name=None, data=None):
+    def _mobile_create_post(self, user, text, visibility=None, name=None, data=None,
+                            intent=None, group_id=None):
         """Écrit une publication au nom de ``user`` : texte, photo (``data`` en octets), ou les deux.
 
-        Le type de la photo vient de son contenu, jamais de son nom ; elle est réenregistrée sans
-        métadonnées (comme dans les conversations).
+        ``intent`` : code de la catégorie d'intention ; ``group_id`` : publier dans un groupe
+        (réservé à ses membres). Le type de la photo vient de son contenu, jamais de son nom ;
+        elle est réenregistrée sans métadonnées (comme dans les conversations).
         """
         text = (text or '').strip() if isinstance(text, str) else ''
         if len(text) > MAX_TEXT:
@@ -209,6 +226,20 @@ class SocialPost(models.Model):
             raise UserError(_("Visibilité inconnue."))
         if not text and not data:
             raise UserError(_("Publication vide."))
+
+        category = None
+        if intent:
+            category = self.env['social_post_categories.category'].sudo().search(
+                [('code', '=', intent), ('active', '=', True)], limit=1)
+            if not category:
+                raise UserError(_("Intention inconnue."))
+        group = None
+        if group_id:
+            group = self.env['social_group.group'].sudo().browse(int(group_id)).exists()
+            if not group:
+                raise UserError(_("Groupe introuvable."))
+            if user not in group.member_ids:
+                raise UserError(_("Vous devez être membre du groupe pour y publier."))
 
         cleaned = None
         attachment_vals = None
@@ -235,12 +266,17 @@ class SocialPost(models.Model):
             }
 
         Post = self.with_user(user).sudo()
-        post = Post.create({
+        values = {
             'content': plaintext2html(text) if text else '',
             'author_id': user.id,
             'visibility': visibility,
             'state': 'published',
-        })
+        }
+        if category:
+            values['category_id'] = category.id
+        if group:
+            values['group_id'] = group.id
+        post = Post.create(values)
         if attachment_vals:
             attachment_vals['res_id'] = post.id
             self.env['ir.attachment'].sudo().create(attachment_vals)
