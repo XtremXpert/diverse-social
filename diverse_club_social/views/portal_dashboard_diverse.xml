@@ -316,9 +316,9 @@
                 </h2>
                 <div class="row g-3">
                     <div class="col-6 col-md-3">
-                        <a href="/my/vouching/invite" class="dc-card dc-account-tile d-block text-decoration-none h-100">
-                            <div class="dc-card-icon">🤝</div>
-                            <div class="dc-list-title"><t t-if="is_fr">Inviter / Parrainer</t><t t-else="">Invite / Sponsor</t></div>
+                        <a href="/my/vouching" class="dc-card dc-account-tile d-block text-decoration-none h-100">
+                            <div class="dc-card-icon">🏅</div>
+                            <div class="dc-list-title"><t t-if="is_fr">Mes parrainages</t><t t-else="">My sponsorships</t></div>
                         </a>
                     </div>
                     <div class="col-6 col-md-3">

@@ -64,3 +64,22 @@ class TestTableauDeBordDiverse(HttpCase):
         self.assertIn("Invitez quelqu'un à rejoindre la communauté", resp.text)
         self.assertIn('✉️ Inviter par courriel', resp.text)
         self.assertIn('Mes parrainages →', resp.text)
+
+    def test_dashboard_un_seul_cta_parrainage(self):
+        """Un seul appel à l'action « Inviter » sur le tableau de bord.
+
+        La carte de la barre latérale (social_reputation) porte l'invitation
+        par courriel ; la tuile « Mon compte » mène au suivi des parrainages
+        (/my/vouching) et ne duplique plus le bouton d'invitation.
+        """
+        alice = self._membre_onboarde('dash_cta', 'Alice CTA')
+        self.authenticate(alice.login, 'Test1234!')
+        resp = self.url_open('/my/dashboard')
+        self.assertEqual(resp.status_code, 200)
+        html = resp.text
+        self.assertEqual(
+            html.count('href="/my/vouching/invite"'), 1,
+            "l'invitation par courriel n'apparaît qu'une fois (la carte)",
+        )
+        self.assertIn('href="/my/vouching"', html)
+        self.assertNotIn('Inviter / Parrainer', html)

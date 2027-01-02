@@ -1,5 +1,13 @@
 from odoo.tests import HttpCase, TransactionCase, tagged
 
+import re
+
+
+def _page_title(html):
+    """Le contenu de la balise <title> de la page rendue."""
+    match = re.search(r'<title>(.*?)</title>', html, re.S)
+    return match.group(1).strip() if match else ''
+
 
 def _make_social_user(env, name, login):
     group_user = env.ref('base.group_user')
@@ -161,6 +169,14 @@ class TestProfileEditHttp(HttpCase):
         resp = self.url_open('/my/profile/edit')
         self.assertEqual(resp.status_code, 200)
 
+    def test_edit_page_title(self):
+        """Le titre passe par additional_title (attribut du t-call, Odoo 20)."""
+        self.authenticate('admin', 'admin')
+        resp = self.url_open('/my/profile/edit')
+        self.assertEqual(resp.status_code, 200)
+        title = _page_title(resp.text)
+        self.assertTrue(title.startswith('Edit my profile | '), title)
+
     def test_edit_preferences_tab(self):
         self.authenticate('admin', 'admin')
         _csrf = self.csrf_token()
@@ -274,6 +290,16 @@ class TestProfilePortalHttp(HttpCase):
         resp = self.url_open(f'/profile/{admin_user.id}')
         self.assertEqual(resp.status_code, 200)
         self.assertIn(admin_user.name.encode(), resp.content)
+
+    def test_profile_page_title_uses_display_name(self):
+        admin_user = self.env.ref('base.user_admin')
+        profile = self.env['club_social_profile.profile'].sudo().get_or_create_for_user(admin_user)
+        self.authenticate('admin', 'admin')
+        resp = self.url_open(f'/profile/{admin_user.id}')
+        self.assertEqual(resp.status_code, 200)
+        attendu = profile.stealth_name or admin_user.name
+        title = _page_title(resp.text)
+        self.assertTrue(title.startswith(f'{attendu} | '), title)
 
     def test_profile_with_bio(self):
         admin_user = self.env.ref('base.user_admin')

@@ -1,8 +1,7 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <odoo>
     <template id="portal_members" name="Member discovery">
-        <t t-call="portal.portal_layout">
-            <t t-set="head_title">Explorer les membres</t>
+        <t t-call="portal.portal_layout" additional_title.translate="Explorer les membres">
             <div class="o_portal_wrap">
                 <div class="container py-4">
 

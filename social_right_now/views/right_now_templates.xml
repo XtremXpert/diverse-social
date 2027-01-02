@@ -2,8 +2,7 @@
 <odoo>
 
     <template id="board" name="Disponible maintenant">
-        <t t-call="portal.portal_layout">
-            <t t-set="head_title">Disponible maintenant</t>
+        <t t-call="portal.portal_layout" additional_title.translate="Disponible maintenant">
             <div class="o_portal_wrap">
                 <div class="container py-4" style="max-width:900px;" id="right_now_board">
 

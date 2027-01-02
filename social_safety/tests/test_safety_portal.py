@@ -1,4 +1,12 @@
 from odoo.tests import HttpCase, TransactionCase, tagged
+
+import re
+
+
+def _page_title(html):
+    """Le contenu de la balise <title> de la page rendue."""
+    match = re.search(r'<title>(.*?)</title>', html, re.S)
+    return match.group(1).strip() if match else ''
 from odoo.exceptions import UserError
 
 
@@ -111,6 +119,14 @@ class TestSafetyPortalHttp(HttpCase):
         _csrf = self.csrf_token()
         resp = self.url_open('/safety')
         self.assertEqual(resp.status_code, 200)
+
+    def test_safety_page_title(self):
+        """Le titre passe par additional_title (attribut du t-call, Odoo 20)."""
+        self.authenticate('admin', 'admin')
+        resp = self.url_open('/safety')
+        self.assertEqual(resp.status_code, 200)
+        title = _page_title(resp.text)
+        self.assertTrue(title.startswith('Safety | '), title)
 
     def test_safety_page_shows_sections(self):
         self.authenticate('admin', 'admin')

@@ -1,5 +1,13 @@
 from odoo.tests import HttpCase, TransactionCase, tagged
 
+import re
+
+
+def _page_title(html):
+    """Le contenu de la balise <title> de la page rendue."""
+    match = re.search(r'<title>(.*?)</title>', html, re.S)
+    return match.group(1).strip() if match else ''
+
 
 def _make_social_user(env, name, login):
     group_user = env.ref('base.group_user')
@@ -157,6 +165,14 @@ class TestNotificationsPortalHttp(HttpCase):
         _csrf = self.csrf_token()
         resp = self.url_open('/social/notifications')
         self.assertEqual(resp.status_code, 200)
+
+    def test_notifications_page_title(self):
+        """Le titre passe par additional_title (attribut du t-call, Odoo 20)."""
+        self.authenticate('admin', 'admin')
+        resp = self.url_open('/social/notifications')
+        self.assertEqual(resp.status_code, 200)
+        title = _page_title(resp.text)
+        self.assertTrue(title.startswith('Mes notifications | '), title)
 
     def test_notifications_filter_unread(self):
         self.authenticate('admin', 'admin')

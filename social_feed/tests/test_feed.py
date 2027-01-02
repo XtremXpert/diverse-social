@@ -1,9 +1,16 @@
 import datetime
 import math
+import re
 from datetime import timezone
 
 from odoo import fields
 from odoo.tests import HttpCase, TransactionCase, tagged
+
+
+def _page_title(html):
+    """Le contenu de la balise <title> de la page rendue."""
+    match = re.search(r'<title>(.*?)</title>', html, re.S)
+    return match.group(1).strip() if match else ''
 
 
 @tagged('social_feed', 'feed')
@@ -756,3 +763,15 @@ class TestSocialFeedHttp(HttpCase):
         self.assertEqual(resp.status_code, 200)
         data = resp.json()['data']
         self.assertLessEqual(len(data['items']), 3)
+
+    def test_feed_page_title(self):
+        """/social/feed : le titre de l'onglet vient d'additional_title."""
+        admin = self.env.ref('base.user_admin')
+        admin.sudo().write({
+            'group_ids': [(4, self.env.ref('social_base.group_social_user').id)],
+        })
+        self.authenticate('admin', 'admin')
+        resp = self.url_open('/social/feed')
+        self.assertEqual(resp.status_code, 200)
+        title = _page_title(resp.text)
+        self.assertTrue(title.startswith('Feed | '), title)

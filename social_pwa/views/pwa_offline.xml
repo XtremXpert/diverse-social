@@ -3,8 +3,7 @@
 
     <!-- Offline fallback served by the service worker on network failure. -->
     <template id="offline_page" name="PWA offline shell">
-        <t t-call="portal.portal_layout">
-            <t t-set="head_title">Offline</t>
+        <t t-call="portal.portal_layout" additional_title.translate="Offline">
             <div class="o_portal_wrap">
                 <div class="container py-5">
                     <div class="text-center" style="max-width:480px; margin:0 auto;">

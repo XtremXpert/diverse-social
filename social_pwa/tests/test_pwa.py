@@ -1,5 +1,13 @@
 import json
 
+import re
+
+
+def _page_title(html):
+    """Le contenu de la balise <title> de la page rendue."""
+    match = re.search(r'<title>(.*?)</title>', html, re.S)
+    return match.group(1).strip() if match else ''
+
 from odoo.tests import HttpCase, TransactionCase, tagged
 
 
@@ -193,3 +201,14 @@ class TestPushService(TransactionCase):
         self.assertEqual(parsed['title'], 'MétéoMédia')
         self.assertNotIn('Hello', pushes.payload)
         self.assertNotIn('Actor', pushes.payload)
+
+
+@tagged('social_pwa', 'pwa')
+class TestPwaOfflinePage(HttpCase):
+
+    def test_offline_page_title(self):
+        """La page hors-ligne porte son titre (additional_title)."""
+        resp = self.url_open('/pwa/offline')
+        self.assertEqual(resp.status_code, 200)
+        title = _page_title(resp.text)
+        self.assertTrue(title.startswith('Offline | '), title)

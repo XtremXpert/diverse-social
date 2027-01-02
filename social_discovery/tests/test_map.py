@@ -2,6 +2,14 @@ import json
 
 from odoo.tests import HttpCase, TransactionCase, tagged
 
+import re
+
+
+def _page_title(html):
+    """Le contenu de la balise <title> de la page rendue."""
+    match = re.search(r'<title>(.*?)</title>', html, re.S)
+    return match.group(1).strip() if match else ''
+
 
 def _make_social_user(env, login, *, moderator=False):
     group_user = env.ref('base.group_user')
@@ -143,6 +151,16 @@ class TestMapEndpoint(HttpCase):
         self.mod_user, self.mod_profile = _make_social_user(
             self.env, 'map_moderator', moderator=True,
         )
+
+    def test_members_map_page_title(self):
+        """/members/map : le titre de l'onglet vient d'additional_title, pour la
+        carte comme pour l'écran d'opt-in (même gabarit… deux t-call)."""
+        for login in ('map_searcher', 'map_bob'):
+            self.authenticate(login, 'Test1234!')
+            resp = self.url_open('/members/map')
+            self.assertEqual(resp.status_code, 200)
+            title = _page_title(resp.text)
+            self.assertTrue(title.startswith('Carte des membres | '), (login, title))
 
     def _login_and_get_json(self, login):
         self.authenticate(login, 'Test1234!')

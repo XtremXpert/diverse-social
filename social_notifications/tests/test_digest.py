@@ -3,6 +3,14 @@ from datetime import timedelta
 from odoo.tests import HttpCase, TransactionCase, tagged
 from odoo import fields
 
+import re
+
+
+def _page_title(html):
+    """Le contenu de la balise <title> de la page rendue."""
+    match = re.search(r'<title>(.*?)</title>', html, re.S)
+    return match.group(1).strip() if match else ''
+
 
 def _make_user(env, login, *, login_date=None):
     user = env['res.users'].create({
@@ -199,6 +207,18 @@ class TestDigestSendFlow(HttpCase):
         self.alice_p.invalidate_recordset()
         self.assertTrue(self.alice_p.digest_email_enabled)
 
+    def test_unsubscribe_pages_titles(self):
+        """Les deux pages de désabonnement portent leur titre (additional_title)."""
+        token = self.Service._unsubscribe_token(self.alice.id)
+        resp = self.url_open(f'/notifications/digest/unsubscribe/{self.alice.id}/{token}')
+        self.assertEqual(resp.status_code, 200)
+        title = _page_title(resp.text)
+        self.assertTrue(title.startswith('Reminders disabled | '), title)
+        resp = self.url_open(f'/notifications/digest/unsubscribe/{self.alice.id}/bogus')
+        self.assertEqual(resp.status_code, 200)
+        title = _page_title(resp.text)
+        self.assertTrue(title.startswith('Invalid link | '), title)
+
     def test_cron_sends_and_skips_after_throttle(self):
         n1 = self.Service.cron_send_reactivation_digests()
         self.assertEqual(n1, 1)
@@ -239,6 +259,14 @@ class TestDigestPreview(HttpCase):
         self.assertNotIn('Sample preview', body)
         # Real actor name (capitalized in _make_user)
         self.assertIn(self.bob.name, body)
+
+    def test_preview_page_title(self):
+        """L'aperçu du digest porte son titre (additional_title)."""
+        self.authenticate('preview_alice', 'Test1234!')
+        resp = self.url_open('/my/profile/digest_preview')
+        self.assertEqual(resp.status_code, 200)
+        title = _page_title(resp.text)
+        self.assertTrue(title.startswith('Digest preview | '), title)
 
     def test_preview_requires_auth(self):
         """Anonymous requests are redirected to login."""
