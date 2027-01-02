@@ -383,22 +383,29 @@
     </template>
 
     <!-- ══ Encart « Parrainer par courriel » sur le tableau de bord ═══════ -->
-    <template id="portal_dashboard_invite" inherit_id="club_social_profile.portal_dashboard">
-        <xpath expr="//div[@id='dashboard_sidebar']/t[1]" position="before">
-            <div class="card mb-4">
-                <div class="card-header fw-bold" style="background:#1a1a2e; color:white;">
-                    🤝 Parrainer
-                </div>
-                <div class="card-body text-center p-3">
-                    <p class="text-muted mb-3" style="font-size:0.85rem;">
-                        Invitez quelqu'un à rejoindre la communauté par courriel.
-                    </p>
-                    <a href="/my/vouching/invite" class="btn btn-sm" style="background:#e94560; color:white;">
-                        ✉️ Inviter par courriel
-                    </a>
-                    <a href="/my/vouching" class="d-block mt-2 text-muted" style="font-size:0.78rem;">Mes parrainages →</a>
-                </div>
+    <!-- La carte est un gabarit à part (`…_card`) pour être aussi appelée par
+         le tableau de bord Diverse (`diverse_club_social.portal_dashboard_diverse`),
+         qui ne dérive pas de `club_social_profile.portal_dashboard`. -->
+    <template id="portal_dashboard_invite_card" name="Dashboard — parrainage">
+        <div class="card mb-4">
+            <div class="card-header fw-bold" style="background:#1a1a2e; color:white;">
+                🤝 Parrainer
             </div>
+            <div class="card-body text-center p-3">
+                <p class="text-muted mb-3" style="font-size:0.85rem;">
+                    Invitez quelqu'un à rejoindre la communauté par courriel.
+                </p>
+                <a href="/my/vouching/invite" class="btn btn-sm" style="background:#e94560; color:white;">
+                    ✉️ Inviter par courriel
+                </a>
+                <a href="/my/vouching" class="d-block mt-2 text-muted" style="font-size:0.78rem;">Mes parrainages →</a>
+            </div>
+        </div>
+    </template>
+
+    <template id="portal_dashboard_invite" inherit_id="club_social_profile.portal_dashboard">
+        <xpath expr="//div[@id='dashboard_sidebar']/*[1]" position="before">
+            <t t-call="social_reputation.portal_dashboard_invite_card"/>
         </xpath>
     </template>
 

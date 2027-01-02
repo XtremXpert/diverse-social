@@ -4,9 +4,7 @@
     <template id="portal_group_list" name="Groups">
         <t t-call="portal.portal_layout">
             <t t-set="breadcrumbs_searchbar" t-value="True"/>
-            <t t-call="portal.portal_searchbar">
-                <t t-set="title">Groupes de la communauté</t>
-            </t>
+            <t t-call="portal.portal_searchbar" title.translate="Groupes de la communauté"/>
             <div class="container mt-3">
 
                 <!-- Alertes -->
@@ -303,9 +301,7 @@
 
     <template id="portal_my_groups" name="My Groups">
         <t t-call="portal.portal_layout">
-            <t t-call="portal.portal_searchbar">
-                <t t-set="title">Mes groupes</t>
-            </t>
+            <t t-call="portal.portal_searchbar" title.translate="Mes groupes"/>
             <div class="container mt-3">
                 <!-- Pending invitations received -->
                 <t t-if="pending_invitations">

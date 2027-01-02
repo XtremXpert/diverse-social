@@ -3,9 +3,7 @@
 
     <template id="portal_bdsm_profile" name="My BDSM profile">
         <t t-call="portal.portal_layout">
-            <t t-call="portal.portal_searchbar">
-                <t t-set="title">My BDSM profile</t>
-            </t>
+            <t t-call="portal.portal_searchbar" title.translate="My BDSM profile"/>
 
             <div class="container mt-3" style="max-width: 760px;">
 

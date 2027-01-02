@@ -217,6 +217,13 @@
                     <!-- ── Aside ─────────────────────────────────────────── -->
                     <div class="col-lg-4" id="dashboard_sidebar">
 
+                        <!-- Greffes de la barre latérale : les cartes que les autres
+                             modules ajoutaient par héritage à club_social_profile.
+                             portal_dashboard (suggestions de social_discovery,
+                             parrainage de social_reputation) sont appelées ici. -->
+                        <t t-call="social_discovery.portal_dashboard_suggestions_card"/>
+                        <t t-call="social_reputation.portal_dashboard_invite_card"/>
+
                         <!-- Mes groupes -->
                         <t t-if="my_groups">
                             <div class="dc-card mb-4">
