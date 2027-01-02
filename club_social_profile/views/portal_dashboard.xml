@@ -5,7 +5,6 @@
     <!-- ══ Dashboard ═════════════════════════════════════════════════════ -->
     <template id="portal_dashboard" name="Social dashboard">
         <t t-call="portal.portal_layout">
-            <t t-set="breadcrumbs_searchbar" t-value="False"/>
             <t t-set="page_name" t-value="'dashboard'"/>
 
             <div class="container py-4">

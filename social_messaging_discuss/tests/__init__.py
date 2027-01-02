@@ -6,3 +6,4 @@ from . import test_group_chats
 from . import test_portal_call_ui
 from . import test_search
 from . import test_contact_policy
+from . import test_portal_breadcrumbs

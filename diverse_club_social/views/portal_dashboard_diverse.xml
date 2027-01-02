@@ -10,7 +10,6 @@
          ════════════════════════════════════════════════════════════════════ -->
     <template id="portal_dashboard_diverse" name="Diverse: tableau de bord">
         <t t-call="portal.portal_layout">
-            <t t-set="breadcrumbs_searchbar" t-value="False"/>
             <t t-set="page_name" t-value="'dashboard'"/>
             <t t-set="is_fr" t-value="(request.env.lang or 'fr_CA').startswith('fr')"/>
             <t t-set="display_name"

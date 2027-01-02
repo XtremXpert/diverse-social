@@ -5,7 +5,6 @@
     <!-- ══ Proposals list ════════════════════════════════════════════════════ -->
     <template id="portal_governance_list" name="Gouvernance communautaire">
         <t t-call="portal.portal_layout">
-            <t t-set="breadcrumbs_searchbar" t-value="False"/>
 
             <div class="container py-4" style="max-width:860px;">
                 <h1 class="mb-4" style="font-size:1.5rem; color:#1a1a2e;">⚖️ Gouvernance communautaire</h1>
@@ -123,7 +122,6 @@
     <!-- ══ Proposal detail ═══════════════════════════════════════════════════ -->
     <template id="portal_governance_detail" name="Proposition — détail">
         <t t-call="portal.portal_layout">
-            <t t-set="breadcrumbs_searchbar" t-value="False"/>
 
             <div class="container py-4" style="max-width:780px;">
 
@@ -316,7 +314,6 @@
     <!-- ══ Decisions log ═════════════════════════════════════════════════════ -->
     <template id="portal_governance_log" name="Journal des décisions">
         <t t-call="portal.portal_layout">
-            <t t-set="breadcrumbs_searchbar" t-value="False"/>
 
             <div class="container py-4" style="max-width:780px;">
                 <h1 class="mb-1" style="font-size:1.5rem; color:#1a1a2e;">📋 Journal des décisions</h1>
