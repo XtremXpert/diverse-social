@@ -65,6 +65,12 @@ class DiscussChannel(models.Model):
     def _mobile_relation(self):
         return self.env['social_relation.relation'].sudo().search([('channel_id', '=', self.id)], limit=1)
 
+    def _mobile_meet(self):
+        """Rencontre portée par ce canal, si le module social_meet est installé."""
+        if 'social_meet.meet' not in self.env:
+            return self.env['discuss.channel']
+        return self.env['social_meet.meet'].sudo().search([('channel_id', '=', self.id)], limit=1)
+
     def _mobile_mark_present(self, user):
         """Note que ``user`` regarde la conversation maintenant (relevé de l'application mobile)."""
         member = self.sudo().channel_member_ids.filtered(lambda m: m.partner_id == user.partner_id)[:1]
@@ -110,6 +116,15 @@ class DiscussChannel(models.Model):
                 'title': relation.name or channel.name,
                 'other_user_id': None,
                 'relation_id': relation.id,
+                'blocked': False,
+            })
+        elif meet := channel._mobile_meet():
+            # Conversation d'une rencontre (social_meet) : son nom d'événement.
+            payload.update({
+                'kind': 'meet',
+                'title': meet._event_name() or channel.name,
+                'other_user_id': None,
+                'relation_id': None,
                 'blocked': False,
             })
         else:
