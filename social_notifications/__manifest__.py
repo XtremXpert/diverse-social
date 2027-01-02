@@ -1,6 +1,6 @@
 {
     'name': 'Social Notifications',
-    'version': '20.0.2.1.0',
+    'version': '20.0.2.2.0',
     'category': 'Social',
     'summary': 'Real-time notifications for all social activities + reactivation digest',
     'author': 'XtremXpert',

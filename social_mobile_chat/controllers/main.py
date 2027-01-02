@@ -129,6 +129,32 @@ class SocialMobileChatApi(http.Controller):
                 ('Cache-Control', 'private, max-age=86400'), ('X-Content-Type-Options', 'nosniff')])
         return self._run(run)
 
+    @http.route(f'{API}/chats/<int:channel_id>/messages/<int:message_id>', methods=['DELETE'], **ROUTE)
+    def delete_message(self, channel_id, message_id):
+        """Retire un message : son auteur, ou un administrateur du groupe dans une conversation
+        du groupe. Effacé des deux côtés (marqueur « Message supprimé »)."""
+        channel = self._channel(channel_id)
+        if not channel:
+            return error(404, 'not_found', "Conversation introuvable.")
+        def run():
+            channel._mobile_delete_message(request.env.user, message_id)
+            return json_response({'deleted': True})
+        return self._run(run)
+
+    @http.route(f'{API}/chats/<int:channel_id>/members/me', methods=['DELETE'], **ROUTE)
+    def leave_chat(self, channel_id):
+        """Quitte une conversation (204). Le lobby d'un groupe ne se quitte pas : 400."""
+        channel = self._channel(channel_id)
+        if not channel:
+            return error(404, 'not_found', "Conversation introuvable.")
+        if ('social_group_kind' in channel._fields and channel.social_group_kind == 'lobby'
+                and channel.social_group_id):
+            return error(400, 'invalid', "Le lobby du groupe ne se quitte pas : quittez le groupe.")
+        def run():
+            channel._mobile_leave(request.env.user)
+            return request.make_response('', status=204)
+        return self._run(run)
+
     @http.route(f'{API}/chats/<int:channel_id>/read', methods=['POST'], **ROUTE)
     def mark_read(self, channel_id):
         channel = self._channel(channel_id)

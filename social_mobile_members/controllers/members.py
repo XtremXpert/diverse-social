@@ -105,19 +105,19 @@ class SocialMobileMembersApi(http.Controller):
         blocked = request.env['social_safety.block'].sudo().is_blocked(viewer, target)
         if blocked:
             return error(404, 'not_found', "Membre introuvable.")
-        return json_response({
+        card = profile._mobile_libertine_fields()
+        card.update({
             'user_id': target.id,
             'nickname': profile._mobile_nickname(),
             'member_since': iso(target.create_date),
             'invited_by': self._invited_by(target),
             'verified': profile._mobile_verified(),
             'meets_honored': self._meets_honored(target),
-            'statut': _profile_value(profile, 'statut'),
-            'role': _profile_value(profile, 'role'),
-            'experience': _profile_value(profile, 'experience'),
-            'looking_for': _profile_value(profile, 'looking_for'),
             'bio': profile.bio or None,
-            'avatar_url': profile._mobile_avatar_url(),
+            # Photo nette seulement pour un demandeur dont la demande a été acceptée (ou
+            # soi-même) ; sinon la version voilée. La grille (/members) n'a jamais la nette.
+            'avatar_url': profile._mobile_avatar_url_for(viewer),
             'can_message': self._can_message(target),
             'blocked': blocked,
         })
+        return json_response(card)

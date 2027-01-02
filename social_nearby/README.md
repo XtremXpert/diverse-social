@@ -54,7 +54,17 @@ tuile, à la distance du membre le plus proche.
 | `DELETE` | `/position` | | `{"shared": false}` |
 | `GET` | `/nearby?radius_km=50` | | `{"meet_until", "meet_spot", "people": [...], "relations": [...]}` (`meet_until` : mon mode « Je veux rencontrer », ou `null` ; `meet_spot` : mon lieu choisi, ou `null`) ; `409 no_position` si je ne partage pas ma position |
 | `POST` | `/meet` | `{"active": true, "hours": 3, "latitude"?, "longitude"?}` ou `{"active": false}` | `{"meet_until", "meet_spot"}` (ou `null`) ; `400` durée hors de 1–12, lieu invalide ou à plus de 50 km ; `409 no_position` sans position |
-| `GET` | `/users/<id>/photo` | | Photo de profil, si le profil la montre au visiteur |
+| `GET` | `/users/<id>/photo` | | Photo nette : son propriétaire, ou un demandeur dont la demande de photo a été acceptée (`404` sinon) |
+| `GET` | `/users/<id>/photo?veiled=1` | | Vignette floutée (JPEG 200 px), mise en cache sur le profil ; servie à tout membre qui peut voir ce profil (`404` si bloqué, banni, invisible, sans photo) |
 
 Tuile d'une personne : `{"user_id", "name", "distance", "last_seen", "meet", "availability", "detailed", "has_photo",
-"area": {"latitude", "longitude", "radius_m"}, "meet_spot"?, "meet_distance"?, "age"?, "gender"?, "orientation"?}`. Tuile d'une relation : `{"id", "name", "distance", "has_image", "member_ids"}`.
+"avatar_url", "area": {"latitude", "longitude", "radius_m"}, "meet_spot"?, "meet_distance"?, "age"?, "gender"?, "orientation"?}`.
+`avatar_url` est toujours la photo voilée (`…/photo?veiled=1`, `null` sans photo) : jamais de photo nette
+dans la grille. Tuile d'une relation : `{"id", "name", "distance", "has_image", "member_ids"}`.
+
+## Qui apparaît (discrétion, lot serveur 2)
+
+La grille écarte un membre invisible (`invisible_until` > maintenant) et un membre dont le réglage
+`grid_visibility` ne me correspond pas : `all` = tous les membres, `verified` = les seuls membres
+vérifiés (année de naissance d'adulte), `circle` = les membres de ses cercles personnels. Voir
+`social_mobile/README.md`, « Discrétion et photo voilée ».

@@ -188,3 +188,41 @@ class SocialMobileGroupApi(http.Controller):
         except (UserError, ValidationError) as e:
             return error(403, 'refused', str(e))
         return json_response({'chat': channel._mobile_payload(request.env.user)})
+
+    @http.route(f'{API}/groups/<int:group_id>/chats/<int:channel_id>/close', methods=['POST'], **ROUTE)
+    def close_chat(self, group_id, channel_id):
+        """Ferme (archive) ou rouvre une conversation du groupe : ``{"closed": true|false}``.
+
+        Réservé aux administrateurs du groupe (403 sinon) ; la conversation archivée sort de la
+        liste du groupe et ne se lit plus. 404 si la conversation n'est pas celle de ce groupe.
+        """
+        if err := self._member_or_error():
+            return err
+        body = json_body()
+        if body is None:
+            return error(400, 'invalid_json', "Corps JSON attendu.")
+        closed = body.get('closed', True)
+        if not isinstance(closed, bool):
+            return error(400, 'invalid', "« closed » doit être un booléen.")
+        group = self._my_group(group_id)
+        if not group:
+            return error(404, 'not_found', "Groupe introuvable.")
+        channel = request.env['discuss.channel'].sudo().browse(channel_id).exists()
+        if not channel or channel.social_group_id != group:
+            return error(404, 'not_found', "Conversation introuvable.")
+        if not group.is_admin(request.env.user):
+            return error(403, 'refused', "Seuls les administrateurs du groupe ferment une conversation.")
+        channel.sudo().write({'active': not closed})
+        return json_response({'closed': closed})
+
+    @http.route(f'{API}/groups/<int:group_id>/members/me', methods=['DELETE'], **ROUTE)
+    def leave_group(self, group_id):
+        """Quitte le groupe (204) : le membre sort du groupe et de toutes ses conversations."""
+        if err := self._member_or_error():
+            return err
+        group = self._my_group(group_id)
+        if not group:
+            return error(404, 'not_found', "Groupe introuvable.")
+        user = request.env.user
+        group.sudo().write({'member_ids': [(3, user.id)], 'admin_ids': [(3, user.id)]})
+        return request.make_response('', status=204)

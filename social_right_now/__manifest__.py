@@ -1,6 +1,6 @@
 {
     'name': 'Social — Disponible maintenant',
-    'version': '20.0.1.1.0',
+    'version': '20.0.1.2.0',
     'category': 'Social / Communication',
     'summary': "Sessions « Disponible maintenant » — seul canal de contact hors "
                "connexions, groupes et cercles",

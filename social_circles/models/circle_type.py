@@ -19,6 +19,14 @@ class SocialCircleType(models.Model):
     color = fields.Integer(default=0, string='Default Color')
     active = fields.Boolean(default=True)
 
+    # Type de cercle personnel (lot serveur 2, « Mes relations ») : créé par un membre pour
+    # ranger ses propres relations ; visible et modifiable de lui seul. Vide = type du
+    # catalogue administré par le club, proposé à tous les membres.
+    owner_user_id = fields.Many2one(
+        'res.users', string='Membre propriétaire', index=True, ondelete='cascade',
+        help="Type de cercle personnel créé par ce membre : privé (lui seul le voit). "
+             "Vide : type du catalogue du club.")
+
     is_default = fields.Boolean(
         string='Default for new connections',
         default=False,

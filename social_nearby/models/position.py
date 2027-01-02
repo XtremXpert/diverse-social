@@ -205,6 +205,10 @@ class SocialNearbyPosition(models.Model):
                     or profile.is_banned or profile.is_shadow_banned
                     or not user.has_group('social_base.group_social_user')):
                 continue
+            # Discrétion (lot serveur 2) : invisible temporaire, ou réglage « qui peut me voir »
+            # (tous les membres, les membres vérifiés, les membres de mes cercles personnels).
+            if profile._mobile_is_invisible() or not profile._mobile_grid_allows(viewer):
+                continue
             if profile.visibility == 'connections' and not (
                     Connection.is_connected(user, viewer) or Connection.is_connected(viewer, user)):
                 continue
@@ -257,6 +261,8 @@ class SocialNearbyPosition(models.Model):
             'availability': profile.availability or None,
             'detailed': detailed,
             'has_photo': bool(detailed and profile.profile_image),
+            # Photo voilée par défaut : la tuile porte la vignette floutée (jamais la nette).
+            'avatar_url': profile._mobile_photo_url(veiled=True),
             # Carte : zone floue d'environ 2 km, jamais la case.
             'area': area(position.cell_lat, position.cell_lon),
         }

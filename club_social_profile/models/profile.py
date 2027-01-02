@@ -74,6 +74,23 @@ class ClubSocialProfile(models.Model):
         ('members', 'Club Members'),
         ('connections', 'Connections Only'),
     ], default='members', required=True)
+
+    # ── Discrétion (application mobile, lot serveur 2) ────────────────────────
+    # Qui peut me voir dans la grille /nearby : tous les membres, les seuls membres
+    # vérifiés (année de naissance d'adulte), ou les membres de mes cercles personnels.
+    grid_visibility = fields.Selection([
+        ('all', 'Tous les membres'),
+        ('verified', 'Membres vérifiés seulement'),
+        ('circle', 'Mes cercles personnels'),
+    ], default='all', required=True, string="Qui peut me voir dans la grille")
+    # Invisible temporaire : tant que l'échéance n'est pas passée, le membre n'apparaît ni
+    # dans la grille, ni dans la recherche, ni dans les disponibilités, ni sur sa fiche.
+    invisible_until = fields.Datetime("Invisible jusqu'à", index=True)
+    # Photo de profil : voilée par défaut (vignette floutée dans la grille et la recherche,
+    # photo nette seulement sur demande acceptée).
+    photo_visibility = fields.Selection([
+        ('veiled', 'Voilée'),
+    ], default='veiled', required=True, string="Photo de profil")
     allow_link_sharing = fields.Boolean(default=True, string='Allow profile link sharing')
     digest_email_enabled = fields.Boolean(default=True, string='Weekly digest email')
 

@@ -87,15 +87,26 @@ class SocialNearbyApi(http.Controller):
         return json_response({'safe_zones': request.env['social_nearby.safe_zone']._api_list()})
 
     @http.route(f'{API}/users/<int:user_id>/photo', methods=['GET'], **ROUTE)
-    def user_photo(self, user_id):
-        """Photo de profil, seulement si le profil montre ses informations détaillées au demandeur."""
+    def user_photo(self, user_id, veiled=None):
+        """Photo de profil. Par défaut la photo nette, servie seulement à son propriétaire et
+        aux demandeurs dont la demande de photo a été acceptée. ``?veiled=1`` : la vignette
+        floutée (grille, recherche), servie à tout membre qui peut voir ce profil."""
         if err := self._member_or_error():
             return err
         viewer = request.env.user
         profile = request.env['club_social_profile.profile'].sudo().search([('user_id', '=', user_id)], limit=1)
-        if (not profile or not profile.profile_image or profile.is_banned
-                or request.env['social_safety.block'].is_blocked(viewer, profile.user_id)
-                or not profile.can_see_detailed_info(viewer)):
+        if (not profile or not profile.profile_image or profile.is_banned or profile.is_shadow_banned
+                or request.env['social_safety.block'].is_blocked(viewer, profile.user_id)):
+            return error(404, 'not_found', "Photo introuvable.")
+        if veiled in ('1', 'true'):
+            if not profile._mobile_is_visible_to(viewer):
+                return error(404, 'not_found', "Photo introuvable.")
+            data = profile._mobile_veiled_image()
+            if data is None:
+                return error(404, 'not_found', "Photo introuvable.")
+            return request.make_response(data, headers=[
+                ('Content-Type', 'image/jpeg'), ('Cache-Control', 'private, max-age=300')])
+        if not profile._mobile_photo_visible_to(viewer):
             return error(404, 'not_found', "Photo introuvable.")
         # Odoo 20 : un champ image est un BinaryValue (octets bruts), plus du base64.
         image = profile.profile_image

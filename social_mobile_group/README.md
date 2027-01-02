@@ -53,3 +53,15 @@ Groupe : `{"id", "name", "description", "member_count", "is_admin", "conversatio
 la conversation active du membre). `last_activity` : la plus récente des conversations que le
 membre voit. `active_chat_id` : la conversation active du membre dans le groupe (`null` si le
 groupe n'a aucune conversation visible pour lui).
+
+## Modération (lot serveur 2)
+
+| Méthode | Chemin | Corps | Réponse |
+|---|---|---|---|
+| `POST` | `/groups/<id>/chats/<channel_id>/close` | `{"closed": true\|false}` | `200 {"closed"}` : un administrateur du groupe ferme (archive) ou rouvre une conversation du groupe ; `403 refused` pour un simple membre ; `404 not_found` si la conversation n'est pas celle de ce groupe (ou groupe dont on n'est pas membre) ; `400 invalid` si `closed` n'est pas un booléen |
+| `DELETE` | `/groups/<id>/members/me` | | `204` : quitte le groupe — le membre sort du groupe, de son administration et de toutes ses conversations (lobby, admin, autres) ; `404 not_found` si on n'en est pas membre |
+
+Une conversation fermée est archivée (`discuss.channel.active = false`) : elle sort de
+`GET /groups/<id>/chats`, de `GET /chats` et ne se lit ni ne s'écrit plus (`404`) tant qu'elle
+n'est pas rouverte. Le lobby d'un groupe ne se quitte pas par `DELETE /chats/<id>/members/me`
+(`400`, voir `social_mobile_chat`) : la porte de sortie est le départ du groupe.

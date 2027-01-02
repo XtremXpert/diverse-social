@@ -129,3 +129,51 @@ L'application n'affichant qu'un QR code avant parrainage, l'examinateur d'Apple 
 Paramètres → Application mobile, choisir un **compte de démonstration** (données de démonstration seulement) et un
 **code d'examen** ; l'application accepte ce code à la place du parrainage. Vider le code une fois l'application
 approuvée.
+
+## Discrétion et photo voilée (lot serveur 2)
+
+| Méthode | Chemin | Corps | Réponse |
+|---|---|---|---|
+| `GET` | `/privacy` | | `{"grid_visibility": "all"\|"verified"\|"circle", "invisible_until": <iso>\|null, "photo_visibility": "veiled"}` |
+| `POST` | `/privacy` | les clés à changer (`grid_visibility`, `invisible_until`, `photo_visibility`) | même réponse que `GET` ; `400 invalid` valeur inconnue ou date illisible ; `422`/rien d'autre n'est écrit |
+| `POST` | `/members/<user_id>/photo-request` | | `201 {"id", "state"}` (demande créée), `200` si une demande est déjà en attente ou acceptée ; `400` soi-même ; `404` membre invisible, bloqué ou inconnu |
+| `GET` | `/photo-requests` | | `200 {"items": [{"id", "user_id", "nickname", "created_at"}]}` : demandes reçues en attente |
+| `POST` | `/photo-requests/<id>/accept` | | `200 {"id", "state": "accepted"}` ; `404` si ce n'est pas à moi ; `409 not_pending` déjà décidée |
+| `POST` | `/photo-requests/<id>/decline` | | `200 {"id", "state": "declined"}` ; mêmes erreurs |
+
+Champs du profil (`club_social_profile.profile`) : `grid_visibility` (`all` par défaut : tous les
+membres ; `verified` : les seuls membres vérifiés — année de naissance d'adulte ; `circle` : les
+membres de mes cercles personnels, lot serveur 2 point 7), `invisible_until` (échéance d'invisibilité
+temporaire), `photo_visibility` (`veiled` : la photo de profil est voilée par défaut).
+
+Effets :
+
+- `grid_visibility` filtre `GET /nearby` : un membre dont le réglage ne correspond pas au
+  regardeur (non vérifié pour `verified`, hors de mes cercles pour `circle`) n'y apparaît pas.
+- `invisible_until` > maintenant : le membre n'apparaît ni dans `/nearby`, ni dans `/members?q`,
+  ni dans `/right-now`, et sa fiche `/members/<id>` répond `404` (même chose pour sa photo). Il
+  reste visible pour lui-même. L'échéance passée, tout revient sans rien faire.
+- Photo : `avatar_url` des grilles (`/nearby`, `/members?q`) est toujours la version voilée
+  (`/api/social/v1/users/<id>/photo?veiled=1`, vignette JPEG 200 px floutée, générée à la demande
+  puis gardée en cache sur le profil). La fiche `/members/<id>` donne la version voilée, ou la
+  photo nette (`…/photo` sans paramètre) au demandeur dont la demande a été acceptée — et à son
+  propriétaire. La photo nette répond `404` à tout autre membre. La demande crée une notification
+  `photo_request` chez le membre visé.
+
+## Profil libertin (lot serveur 2)
+
+Champs du profil (`GET /profile` → `profile`, et choix dans `options` ; `POST /profile` n'écrit
+que les champs reçus) :
+
+| Clé | Valeurs | Stockage |
+|---|---|---|
+| `statut` | `single`, `couple`, `couple_ouvert`, `poly` | `club_social_profile.profile.statut` (nouveau) |
+| `partner_required` | booléen — « je ne joue pas sans mon partenaire » | `club_social_profile.profile.partner_required` (nouveau) |
+| `role` | `switch`, `dominant`, `soumis`, `autre` | `bdsm_role` existant (`club_social_profile_bdsm`) ; une valeur stockée hors des quatre est exposée comme `autre` |
+| `experience` | `debutant`, `intermediaire`, `experimente` | `experience` existant : `nouveau`, `intermediate`, `experimente` (vocabulaire du site et de `social_discovery`, traduit à l'API) |
+| `looking_for` | `maintenant`, `planifie`, `discuter` | `club_social_profile.profile.looking_for` (nouveau) |
+
+`options` porte aussi `role` et `experience` : `[{"value", "label"}]`. La fiche `/members/<id>`
+expose les mêmes valeurs (`statut`, `role`, `experience`, `looking_for`, `partner_required`). Un
+`role` ou une `experience` reçus sans `club_social_profile_bdsm` installé répondent `422`.
+

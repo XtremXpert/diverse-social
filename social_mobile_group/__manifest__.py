@@ -1,6 +1,6 @@
 {
     'name': 'Social Mobile — Groupes',
-    'version': '20.0.1.2.0',
+    'version': '20.0.1.3.0',
     'category': 'Social / Communication',
     'summary': "Groupes et leurs conversations dans l'application mobile : lobby, admin, autres",
     'description': """

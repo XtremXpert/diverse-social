@@ -158,6 +158,16 @@ class TestMembers(HttpCase):
         profile = self.env['club_social_profile.profile'].sudo().search([('user_id', '=', self.loup.id)])
         profile._mobile_set_photo(buffer.getvalue())
         card = self.call(f'/members/{self.loup.id}').json()
-        self.assertTrue(card['avatar_url'].endswith(f'/api/social/v1/users/{self.loup.id}/photo'))
+        self.assertTrue(card['avatar_url'].endswith(f'/api/social/v1/users/{self.loup.id}/photo?veiled=1'),
+                        "photo voilée par défaut (lot serveur 2)")
         entry = self.call('/members?q=loup').json()['members'][0]
         self.assertEqual(entry['avatar_url'], card['avatar_url'])
+        # Demande acceptée : la fiche donne la photo nette à ce demandeur seulement.
+        photo_request = self.env['social_mobile.photo_request'].sudo().create({
+            'requester_id': self.me.id, 'target_id': self.loup.id, 'state': 'accepted'})
+        self.assertTrue(photo_request.exists())
+        card = self.call(f'/members/{self.loup.id}').json()
+        self.assertTrue(card['avatar_url'].endswith(f'/api/social/v1/users/{self.loup.id}/photo'),
+                        "photo nette pour le demandeur dont la demande est acceptée")
+        self.assertTrue(self.call('/members?q=loup').json()['members'][0]['avatar_url'].endswith('?veiled=1'),
+                        "la grille ne montre jamais la photo nette")

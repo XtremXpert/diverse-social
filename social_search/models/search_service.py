@@ -1,6 +1,6 @@
 import re
 
-from odoo import api, models
+from odoo import api, fields, models
 
 VALID_TYPES = frozenset({'profile', 'group', 'event', 'post', 'gallery'})
 DEFAULT_LIMIT = 10
@@ -119,8 +119,12 @@ class SocialSearchService(models.AbstractModel):
             ('user_id', 'in', connection_user_ids),
         ]
         exclusion_domain = [('user_id', 'not in', list(blocked_ids))] if blocked_ids else []
+        # Membre invisible (discrétion temporaire) : absent de la recherche et de la fiche,
+        # comme de la grille (lot serveur 2, page 84).
+        invisible_domain = ['|', ('invisible_until', '=', False),
+                            ('invisible_until', '<=', fields.Datetime.now())]
         return self.env['club_social_profile.profile'].sudo().search(
-            text_domain + visibility_domain + exclusion_domain,
+            text_domain + visibility_domain + exclusion_domain + invisible_domain,
             limit=limit, offset=int(offset), order='stealth_name asc, id asc')
 
     # ── Groups ────────────────────────────────────────────────────────────────

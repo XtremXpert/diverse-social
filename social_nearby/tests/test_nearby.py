@@ -241,7 +241,8 @@ class TestNearby(HttpCase):
         self.assertEqual((position.meet_lat, position.meet_lon), (0.0, 0.0))
 
     def test_member_photo(self):
-        """La photo d'un membre se télécharge telle qu'enregistrée (Odoo 20 : octets bruts)."""
+        """Photo voilée par défaut (lot serveur 2) : la grille porte la vignette floutée, la
+        photo nette n'est servie qu'à son propriétaire ou après demande acceptée."""
         import io
         from PIL import Image
         other = self._make_member('photo.nearby@example.com')
@@ -249,9 +250,13 @@ class TestNearby(HttpCase):
         Image.new('RGB', (64, 64), (200, 30, 60)).save(buffer, 'PNG')
         self.env['club_social_profile.profile'].sudo().search([('user_id', '=', other.id)]).write(
             {'profile_image': base64.b64encode(buffer.getvalue()).decode()})
-        res = self.call('GET', f'/users/{other.id}/photo', self.viewer)
+        # La version voilée (vignette floutée) est servie à un membre qui voit ce profil.
+        res = self.call('GET', f'/users/{other.id}/photo?veiled=1', self.viewer)
         self.assertEqual(res.status_code, 200, res.text)
         with Image.open(io.BytesIO(res.content)) as image:
-            self.assertEqual(image.size, (64, 64))
+            self.assertLessEqual(max(image.size), 200, "vignette")
         self.assertTrue(res.headers['Content-Type'].startswith('image/'))
+        # La photo nette : refusée sans demande acceptée ; servie à son propriétaire.
+        self.assertEqual(self.call('GET', f'/users/{other.id}/photo', self.viewer).status_code, 404)
+        self.assertEqual(self.call('GET', f'/users/{other.id}/photo', other).status_code, 200)
         self.assertEqual(self.call('GET', f'/users/{self.viewer.id}/photo', other).status_code, 404, "sans photo")

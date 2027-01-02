@@ -1,6 +1,6 @@
 {
     'name': 'Social Search',
-    'version': '20.0.1.1.0',
+    'version': '20.0.1.2.0',
     'category': 'Social',
     'summary': 'Recherche unifiée membres/groupes/événements/posts avec respect de la visibilité',
     'author': 'XtremXpert',

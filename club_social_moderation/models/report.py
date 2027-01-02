@@ -11,10 +11,23 @@ class ClubSocialReport(models.Model):
     reporter_id = fields.Many2one(
         'res.users', required=True, default=lambda self: self.env.user, ondelete='cascade', index=True,
     )
+    # Membre visé par le signalement (application mobile, lot serveur 2) ; vide pour un
+    # signalement de contenu saisi au backoffice.
+    reported_user_id = fields.Many2one('res.users', string='Reported Member', index=True, ondelete='set null')
+    context = fields.Selection([
+        ('profile', 'Profile'),
+        ('chat', 'Messaging'),
+        ('nearby', 'Nearby grid'),
+        ('meet', 'Meet'),
+        ('post', 'Post'),
+    ], string='Context', index=True,
+        help='Where the member reported from (mobile app) ; empty for a back-office report.')
     ref_model = fields.Selection([
         ('social_base.post', 'Post'),
         ('social_base.comment', 'Comment'),
         ('club_social_profile.profile', 'Profile'),
+        ('discuss.channel', 'Conversation'),
+        ('social_meet.meet', 'Meet'),
     ], string='Content Type', required=True)
     ref_id = fields.Integer(string='Content ID', required=True)
     reason = fields.Selection([

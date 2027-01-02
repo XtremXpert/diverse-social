@@ -55,3 +55,19 @@ Cette politique (formats, réécriture des photos, miniature de 512 px, contrôl
 désormais dans `social_messaging_discuss` (`models/ir_attachment.py`, `models/discuss_channel.py`) : le portail
 sert les mêmes pièces jointes par `/my/messages/attachment/<id>` avec les mêmes règles. Ce module n'en garde que
 les enveloppes `_mobile_*` (payload, non-lus, marquage lu).
+
+## Modération (lot serveur 2)
+
+| Méthode | Chemin | Corps | Réponse |
+|---|---|---|---|
+| `DELETE` | `/chats/<channel_id>/messages/<message_id>` | | `200 {"deleted": true}` : l'auteur retire son message, ou un administrateur du groupe retire n'importe quel message de la conversation du groupe ; `403` pour un autre membre d'une conversation à deux ; `404` message inconnu ou conversation dont on n'est pas membre |
+| `DELETE` | `/chats/<channel_id>/members/me` | | `204` : quitte la conversation (l'historique reste aux autres) ; `400` pour le lobby d'un groupe (quitter le groupe à la place, voir `social_mobile_group`) ; `404` conversation inconnue |
+
+Un message retiré est effacé **des deux côtés** : `body` devient « Message supprimé », `deleted`
+vaut `true`, `attachments` est vide (`attachment_count` 0, `voice` nul) et la pièce jointe est
+supprimée (plus servie par `/attachments/<id>`). Un message déjà retiré se retire sans erreur.
+
+Les résumés de conversation portent `"blocked": true|false` : vrai dans une conversation à deux
+quand l'un des deux a bloqué l'autre (l'application propose alors « Débloquer »), faux sinon.
+Une conversation archivée (fermée par un administrateur de groupe) n'est plus une conversation de
+l'application : `404` sur toutes ses routes et absente de la liste `/chats`.
