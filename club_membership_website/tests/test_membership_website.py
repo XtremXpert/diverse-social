@@ -176,18 +176,27 @@ class TestMembershipWebsiteHttp(HttpCase):
     """HTTP tests for the storefront and portal (requires post_install)."""
 
     def test_membership_page_public(self):
-        """La page /membership est accessible sans authentification."""
+        """La page /membership est la page du parrainage, accessible sans connexion."""
         response = self.url_open('/membership')
         self.assertEqual(response.status_code, 200)
-        # Structural marker: the membership join form is rendered.
-        self.assertIn(b'/membership/join/', response.content)
+        self.assertIn(b'parrainage', response.content)
+        # Le chemin pour être invité·e : l'espace de parrainage et la charte.
+        self.assertIn(b'/my/vouching', response.content)
+        self.assertIn(b'/community/help', response.content)
 
-    def test_membership_page_shows_types(self):
-        """The /membership page displays membership types."""
+    def test_membership_page_sans_formule_ni_inscription(self):
+        """Plus aucune formule payante ni bouton « S'inscrire » sur /membership."""
         response = self.url_open('/membership')
         self.assertEqual(response.status_code, 200)
-        # At least one type is displayed (seed data)
-        self.assertIn(b'S\'inscrire', response.content)
+        self.assertNotIn(b'/membership/join/', response.content)
+        self.assertNotIn(b"S'inscrire", response.content)
+        self.assertNotIn(b'Membre \xc3\xa0 vie', response.content)
+        self.assertNotIn(b'Essai', response.content)
+
+    def test_join_route_retiree(self):
+        """POST /membership/join/<id> n'existe plus (404)."""
+        response = self.url_open('/membership/join/1', data={}, allow_redirects=False)
+        self.assertEqual(response.status_code, 404)
 
     def test_portal_requires_auth(self):
         """The /my/membership page redirects if not authenticated."""

@@ -1,6 +1,6 @@
 {
     'name': 'Club Social Profile',
-    'version': '20.0.2.1.0',
+    'version': '20.0.2.1.1',
     'category': 'Social',
     'summary': 'Member profiles, connections, and notifications for private clubs',
     'author': 'XtremXpert',

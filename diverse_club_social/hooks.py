@@ -16,6 +16,8 @@ see _diverse_websites): the other sites of the DB — e.g. Skyline on
 ww2.diverse-cite.com — keep their own name, languages, menus and images.
 """
 import base64
+import json
+import re
 from odoo.tools.binary import BinaryBytes
 import logging
 import os
@@ -31,9 +33,18 @@ PUBLIC_URLS = frozenset({
     '/',
     '/contactus',
     '/event',
-    '/shop',  # Boutique stays a public top-level entry
     '#',  # top-level menu containers with no own URL
 })
+
+# Entrées de navigation retirées du réseau privé : la boutique Odoo, les jeux
+# du site d'exemple (CathGame, ThatGame!) et la section « Cours » (eLearning
+# public d'Odoo). Rien de tout cela n'appartient au club ; les modules qui les
+# déclarent restent installés, seule l'entrée de menu du site disparaît.
+WITHDRAWN_NAV_URLS = ('/shop', '/cathgame', '/thatgame', '/slides')
+
+# Numéro d'exemple des gabarits de démarrage d'Odoo (+1 555-555-5556) : ce
+# n'est pas le numéro du club, il ne doit apparaître nulle part.
+PLACEHOLDER_PHONE_MARK = '555-555-5556'
 
 # URL → nom FR. The container menus (Community / My Network / My Account)
 # share their URL with their first child, so they're handled separately
@@ -232,7 +243,97 @@ def _open_contact_menu(env):
         _logger.info("Opened Contact Us menu to anonymous visitors (%d)", changed)
 
 
-# ── 5. Logo + favicon ──────────────────────────────────────────────────
+# ── 5. Coquille : nav du club, sans le numéro d'exemple ────────────────
+
+def _withdraw_offtopic_nav(env):
+    """Retire de la navigation du réseau privé les entrées hors sujet.
+
+    Boutique (``/shop``), CathGame (``/cathgame``), ThatGame! (``/thatgame``)
+    et la section « Cours » (``/slides``, eLearning public d'Odoo) ne relèvent
+    pas du club. Idempotent : supprime les ``website.menu`` du site qui
+    portent ces adresses ; les modules qui les déclarent restent installés.
+    """
+    Menu = env['website.menu']
+    removed = 0
+    for website in _diverse_websites(env):
+        menus = Menu.with_context(website_id=website.id).search([
+            ('website_id', '=', website.id),
+            ('url', 'in', list(WITHDRAWN_NAV_URLS)),
+        ])
+        for menu in menus:
+            removed += 1
+            menu.unlink()
+    if removed:
+        env['website'].invalidate_model(['menu_id'])
+        _logger.info("Withdrew %d off-topic website menus", removed)
+
+
+def _blank_placeholder_phone(env):
+    """Efface le numéro d'exemple (+1 555-555-5556) de la compagnie du site.
+
+    Un vrai numéro est laissé tel quel : seul le gabarit de démonstration part.
+    """
+    for company in _diverse_websites(env).company_id:
+        if PLACEHOLDER_PHONE_MARK in (company.phone or ''):
+            company.sudo().write({'phone': False})
+            _logger.info("Blanked placeholder phone of company %s", company.id)
+
+
+def _hide_placeholder_header_element(env):
+    """L'en-tête du portail ne porte plus le numéro d'exemple.
+
+    « +1 555-555-5556 » est le texte de l'élément de texte d'en-tête des
+    gabarits de démarrage d'Odoo (clé ``website.header_text_element``). On
+    désactive ce gabarit quand il porte le numéro d'exemple ; un texte
+    d'en-tête réel (sans ce numéro) reste en place. Idempotent.
+    """
+    View = env['ir.ui.view'].with_context(active_test=False)
+    views = View.search([('key', '=', 'website.header_text_element')])
+    placeholders = views.filtered(
+        lambda v: PLACEHOLDER_PHONE_MARK in (v.with_context(lang='en_US').arch_db or '')
+        or PLACEHOLDER_PHONE_MARK in (v.arch_db or ''))
+    if placeholders.filtered('active'):
+        placeholders.filtered('active').write({'active': False})
+        _logger.info("Hid %d placeholder header text element(s)", len(placeholders))
+
+
+PLACEHOLDER_TEMPLATE_KEYS = ('website.footer_custom', 'website.header_text_element')
+
+_PLACEHOLDER_ELEMENT_RE = re.compile(
+    r'\s*<li>(?:(?!</li>).)*' + PLACEHOLDER_PHONE_MARK + r'(?:(?!</li>).)*</li>',
+    re.S)
+
+
+def _scrub_placeholder_phone(env):
+    """Retire le numéro d'exemple des gabarits (pied de page, en-tête).
+
+    Le numéro est écrit en clair dans les gabarits générés par les thèmes de
+    démarrage d'Odoo ; on retire l'élément qui le porte, dans chaque langue
+    où il est traduit. Idempotent.
+    """
+    cr = env.cr
+    cr.execute(
+        "SELECT id, arch_db FROM ir_ui_view WHERE key = ANY(%s) AND arch_db::text LIKE %s",
+        (list(PLACEHOLDER_TEMPLATE_KEYS), '%' + PLACEHOLDER_PHONE_MARK + '%'),
+    )
+    rows = cr.fetchall()
+    for view_id, arch_db in rows:
+        cleaned = {
+            lang: _PLACEHOLDER_ELEMENT_RE.sub('', text)
+            for lang, text in (arch_db or {}).items()
+            if isinstance(text, str)
+        }
+        if cleaned != arch_db:
+            cr.execute(
+                "UPDATE ir_ui_view SET arch_db = %s::jsonb WHERE id = %s",
+                (json.dumps(cleaned), view_id),
+            )
+    if rows:
+        env['ir.ui.view'].invalidate_model(['arch_db'])
+        _logger.info("Scrubbed placeholder phone from %d template(s)", len(rows))
+
+
+# ── 6. Logo + favicon ──────────────────────────────────────────────────
 
 # Resolved relative to this hooks.py. Same files as the ones set on
 # www.diverse-cite.com, so the byte comparison makes a re-run a no-op.
@@ -465,6 +566,10 @@ def _apply_diverse_setup(env):
     _translate_menus(env)             # ④ translate containers (incl. Mon compte) + leaves
     _restrict_member_menus(env)       # ⑤ gate non-public leaves
     _open_contact_menu(env)
+    _withdraw_offtopic_nav(env)       # ⑥ boutique, jeux, cours : hors du réseau privé
+    _hide_placeholder_header_element(env)
+    _scrub_placeholder_phone(env)
+    _blank_placeholder_phone(env)
     _apply_logo(env)
 
 

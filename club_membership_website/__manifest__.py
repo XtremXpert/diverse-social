@@ -1,6 +1,6 @@
 {
     'name': 'Club — Membership en ligne',
-    'version': '20.0.1.0.0',
+    'version': '20.0.1.0.1',
     'category': 'Club',
     'summary': "Public storefront for membership types, website_sale cart integration, member portal",
     'author': 'XtremXpert',

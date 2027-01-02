@@ -1,6 +1,7 @@
 from odoo import fields, _
 from odoo.exceptions import UserError
 from odoo.http import Controller, request, route
+from odoo.http.session import authenticate
 
 
 class VouchingInvitation(Controller):
@@ -87,14 +88,16 @@ class VouchingInvitation(Controller):
         except Exception:
             return fail('signup_failed')
 
-        # Auto-login then send the user to the membership join page so they
-        # can complete the payment that activates their vouching. Odoo 19's
-        # Session.authenticate(env, credential_dict) — not (db, login, pwd).
-        request.session.authenticate(
+        # Auto-login, puis la charte communautaire : l'invité·e n'a rien à
+        # acheter (l'accès est par parrainage), il lit et accepte la charte
+        # avant d'entrer dans le réseau. Odoo 20 : authenticate(session, env,
+        # credential) — request.session.authenticate n'existe plus.
+        authenticate(
+            request.session,
             request.env,
             {'type': 'password', 'login': email, 'password': password},
         )
-        return request.redirect('/membership?invited=1')
+        return request.redirect('/community/help')
 
     # ─────────────────────────── Helpers ────────────────────────────────────
 
