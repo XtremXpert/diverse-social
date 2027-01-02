@@ -279,7 +279,7 @@
                     <t t-if="not is_member">
                         <p>You must be an active member to access profiles.</p>
                         <a href="/membership" class="btn" style="background:#e94560; color:white;">
-                            Become a member
+                            Comment être invité·e
                         </a>
                     </t>
                     <t t-elif="connection_state == 'pending_sent'">

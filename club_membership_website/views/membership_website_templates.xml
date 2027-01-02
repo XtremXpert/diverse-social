@@ -1,72 +1,105 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
 
-    <template id="membership_page" name="Memberships — Vitrine">
+    <!-- Page publique /membership : la porte d'entrée du réseau est le
+         parrainage, il n'y a plus de formule à vendre ni de bouton d'inscription. -->
+    <template id="membership_page" name="Parrainage — comment être invité·e">
         <t t-call="website.layout">
+            <t t-set="is_fr" t-value="(request.env.lang or 'fr_CA').startswith('fr')"/>
             <div class="oe_structure" id="oe_structure_membership_top"/>
 
             <section class="s_text_block pt-5 pb-3">
                 <div class="container">
                     <div class="row justify-content-center">
                         <div class="col-lg-8 text-center">
-                            <h1>Devenir membre</h1>
-                            <p class="lead text-muted">
-                                Rejoignez notre communauté et accédez au réseau social privé du club.
+                            <h1 t-if="is_fr">Accès par parrainage</h1>
+                            <h1 t-else="">Access by sponsorship</h1>
+                            <p class="lead text-muted mb-0" t-if="is_fr">
+                                L'accès à Diverse-Cité se fait <strong>uniquement par
+                                parrainage</strong> d'un membre actif. Il n'y a pas d'abonnement
+                                à acheter : une personne du milieu t'invite.
+                            </p>
+                            <p class="lead text-muted mb-0" t-else="">
+                                Access to Diverse-Cité is <strong>by sponsorship only</strong>,
+                                from an active member. There is no subscription to buy: someone
+                                from the community invites you.
                             </p>
                         </div>
                     </div>
                 </div>
             </section>
 
-            <section class="s_features py-5 bg-light">
+            <section class="s_text_block py-4">
                 <div class="container">
-                    <div class="row g-4 justify-content-center">
-                        <t t-foreach="types" t-as="mtype">
-                            <div class="col-md-6 col-lg-4">
-                                <div class="card h-100 shadow-sm">
-                                    <div class="card-body d-flex flex-column">
-                                        <h3 class="card-title h5">
-                                            <t t-out="mtype.name"/>
-                                        </h3>
-                                        <p class="text-muted small" t-if="mtype.description">
-                                            <t t-out="mtype.description"/>
-                                        </p>
-                                        <div class="mt-auto">
-                                            <div class="mb-2">
-                                                <span class="fs-4 fw-bold" t-if="mtype.fee">
-                                                    <t t-out="'{:,.2f}'.format(mtype.fee)"/>
-                                                    <t t-out="mtype.currency_id.symbol"/>
-                                                </span>
-                                                <span class="text-muted small ms-1" t-if="mtype.duration_months">
-                                                    / <t t-out="mtype.duration_months"/> mois
-                                                </span>
-                                                <span class="text-muted small ms-1" t-if="not mtype.duration_months">
-                                                    à vie
-                                                </span>
-                                            </div>
-                                            <t t-if="mtype.id in type_products">
-                                                <form t-attf-action="/membership/join/#{mtype.id}" method="post">
-                                                    <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
-                                                    <button type="submit" class="btn btn-primary w-100">
-                                                        S'inscrire
-                                                    </button>
-                                                </form>
-                                            </t>
-                                            <t t-else="">
-                                                <a href="/contactus" class="btn btn-outline-secondary w-100">
-                                                    Nous contacter
-                                                </a>
-                                            </t>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </t>
-                    </div>
+                    <div class="row justify-content-center">
+                        <div class="col-lg-8">
+                            <h2 class="mb-3" t-if="is_fr">Comment être invité·e</h2>
+                            <h2 class="mb-3" t-else="">How to be invited</h2>
+                            <ol class="lead" t-if="is_fr">
+                                <li class="mb-2">
+                                    Tu connais un membre de Diverse-Cité ? Demande-lui ton
+                                    invitation : il l'envoie depuis son espace « Parrainages »
+                                    (<code>/my/vouching</code>).
+                                </li>
+                                <li class="mb-2">
+                                    Tu reçois un courriel avec un lien d'invitation personnel.
+                                    Le lien ouvre un formulaire où tu choisis ton nom et ton mot
+                                    de passe.
+                                </li>
+                                <li class="mb-2">
+                                    À ta première connexion, tu lis et tu acceptes la
+                                    <a href="/community/help">charte communautaire</a> — cinq
+                                    principes : respect, vie privée, consentement, ressources
+                                    d'aide, modération à hauteur d'humain.
+                                </li>
+                                <li class="mb-2">
+                                    Tu entres dans le réseau : ton profil, les groupes, les
+                                    messages privés.
+                                </li>
+                            </ol>
+                            <ol class="lead" t-else="">
+                                <li class="mb-2">
+                                    Know a Diverse-Cité member? Ask them for your invitation:
+                                    they send it from their « Sponsorships » space
+                                    (<code>/my/vouching</code>).
+                                </li>
+                                <li class="mb-2">
+                                    You receive an email with a personal invitation link. The
+                                    link opens a form where you choose your name and password.
+                                </li>
+                                <li class="mb-2">
+                                    On your first visit, you read and accept the
+                                    <a href="/community/help">community charter</a> — five
+                                    principles: respect, privacy, consent, help resources,
+                                    human-scale moderation.
+                                </li>
+                                <li class="mb-2">
+                                    You join the network: your profile, the groups, private
+                                    messages.
+                                </li>
+                            </ol>
 
-                    <div class="row mt-5" t-if="not types">
-                        <div class="col text-center text-muted">
-                            <p>Aucun type d'adhésion disponible pour le moment.</p>
+                            <div class="alert alert-secondary mt-4" t-if="is_fr">
+                                <strong>À qui demander ?</strong> À un membre que tu connais dans
+                                le milieu, ou à un club, un organisateur ou un partenaire du
+                                réseau qui répond de toi.
+                            </div>
+                            <div class="alert alert-secondary mt-4" t-else="">
+                                <strong>Whom to ask?</strong> A member you know in the community,
+                                or a club, organizer or partner of the network who vouches for
+                                you.
+                            </div>
+
+                            <h3 class="mt-5" t-if="is_fr">Organisateur, clinique ou partenaire ?</h3>
+                            <h3 class="mt-5" t-else="">Organizer, clinic or partner?</h3>
+                            <p t-if="is_fr">
+                                Écris-nous à
+                                <a href="mailto:contact@diverse-cite.com">contact@diverse-cite.com</a>.
+                            </p>
+                            <p t-else="">
+                                Write to us at
+                                <a href="mailto:contact@diverse-cite.com">contact@diverse-cite.com</a>.
+                            </p>
                         </div>
                     </div>
                 </div>

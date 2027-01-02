@@ -1,6 +1,6 @@
 {
     'name': 'Diverse — Club Social',
-    'version': '20.0.1.0.23',
+    'version': '20.0.1.0.24',
     'category': 'Social',
     'summary': 'Leaf module for www.diverse-cite.com — assembles all social modules with site-specific config',
     'author': 'XtremXpert',

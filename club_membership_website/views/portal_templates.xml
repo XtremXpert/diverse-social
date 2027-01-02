@@ -28,7 +28,7 @@
             <t t-if="not memberships">
                 <div class="alert alert-info">
                     Vous n'avez pas encore d'adhésion.
-                    <a href="/membership" class="alert-link">Voir les forfaits disponibles</a>
+                    <a href="/membership" class="alert-link">Comment être invité·e</a>
                 </div>
             </t>
 
