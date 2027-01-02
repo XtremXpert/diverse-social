@@ -4,6 +4,7 @@ import base64
 import datetime
 import json
 
+from odoo import fields
 from odoo.tests import HttpCase, new_test_user, tagged
 
 API = '/api/social/v1'
@@ -99,6 +100,27 @@ class TestChatModeration(HttpCase):
                       "l'autre garde l'historique")
         # Quitter une conversation dont on n'est pas membre : 404.
         self.assertEqual(self.call('DELETE', f'/chats/{cid}/members/me', self.c).status_code, 404)
+
+    def test_meet_conversation_kind(self):
+        """Conversation d'une rencontre (si social_meet est installé) : kind « meet », titre de
+        l'événement — même comportement que la version épinglée 33c5459 de la messagerie."""
+        if ('social_meet.meet' not in self.env
+                or 'channel_id' not in self.env['social_meet.meet']._fields):
+            self.skipTest("social_meet absent de cette base de test")
+        group = self.env['discuss.channel'].sudo().create({
+            'name': 'Rencontre', 'channel_type': 'group',
+            'channel_member_ids': [(0, 0, {'partner_id': u.partner_id.id}) for u in (self.a | self.b)],
+        })
+        now = fields.Datetime.now()
+        meet = self.env['social_meet.meet'].sudo().create({
+            'kind': 'now', 'host_user_id': self.a.id,
+            'date_start': now, 'date_end': now + datetime.timedelta(hours=3),
+            'audience': 'members', 'channel_id': group.id,
+        })
+        payload = group._mobile_payload(self.a)
+        self.assertEqual(payload['kind'], 'meet')
+        self.assertEqual(payload['title'], meet._event_name())
+        self.assertFalse(payload['blocked'])
 
     def test_chat_payload_carries_blocked_flag(self):
         chat = self.open_chat(self.a, self.b).json()['chat']
