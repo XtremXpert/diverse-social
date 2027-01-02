@@ -60,8 +60,7 @@
 
     <!-- One-click unsubscribe confirmation page -->
     <template id="digest_unsubscribed_page" name="Digest unsubscribed">
-        <t t-call="portal.portal_layout">
-            <t t-set="head_title">Reminders disabled</t>
+        <t t-call="portal.portal_layout" additional_title.translate="Reminders disabled">
             <div class="o_portal_wrap">
                 <div class="container py-5">
                     <div class="text-center" style="max-width:480px; margin:0 auto;">
@@ -81,8 +80,7 @@
     <!-- /my/profile/digest_preview — same content as the email, wrapped in
          the portal layout with a "what you would receive" banner. -->
     <template id="digest_preview_page" name="Digest preview">
-        <t t-call="portal.portal_layout">
-            <t t-set="head_title">Digest preview</t>
+        <t t-call="portal.portal_layout" additional_title.translate="Digest preview">
             <div class="o_portal_wrap">
                 <div class="container py-4" style="max-width: 680px;">
 
@@ -123,8 +121,7 @@
 
     <!-- Token invalid / mismatch -->
     <template id="digest_unsubscribe_invalid" name="Digest unsubscribe invalid">
-        <t t-call="portal.portal_layout">
-            <t t-set="head_title">Invalid link</t>
+        <t t-call="portal.portal_layout" additional_title.translate="Invalid link">
             <div class="o_portal_wrap">
                 <div class="container py-5">
                     <div class="text-center" style="max-width:480px; margin:0 auto;">

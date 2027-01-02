@@ -3,8 +3,7 @@
 
     <!-- ══ Page profil public ══════════════════════════════════════════════ -->
     <template id="portal_profile_public" name="Member profile">
-        <t t-call="portal.portal_layout">
-            <t t-set="head_title" t-value="display_name"/>
+        <t t-call="portal.portal_layout" additional_title="display_name">
             <div class="o_portal_wrap">
                 <div class="container py-4">
 
@@ -268,8 +267,7 @@
 
     <!-- ══ Page profil restreint ═══════════════════════════════════════════ -->
     <template id="portal_profile_restricted" name="Restricted profile">
-        <t t-call="portal.portal_layout">
-            <t t-set="head_title" t-value="display_name"/>
+        <t t-call="portal.portal_layout" additional_title="display_name">
             <div class="o_portal_wrap">
                 <div class="container py-5 text-center" style="max-width:500px;">
                     <div style="font-size:3rem;" class="mb-3">🔒</div>

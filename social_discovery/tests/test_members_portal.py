@@ -1,5 +1,13 @@
 from odoo.tests import HttpCase, TransactionCase, tagged
 
+import re
+
+
+def _page_title(html):
+    """Le contenu de la balise <title> de la page rendue."""
+    match = re.search(r'<title>(.*?)</title>', html, re.S)
+    return match.group(1).strip() if match else ''
+
 
 def _make_social_user(env, name, login, city=None, availability=None, gender=None):
     group_user = env.ref('base.group_user')
@@ -164,6 +172,14 @@ class TestMembersPortalHttp(HttpCase):
         self.authenticate('admin', 'admin')
         resp = self.url_open('/members')
         self.assertEqual(resp.status_code, 200)
+
+    def test_members_page_title(self):
+        """Le titre passe par additional_title (attribut du t-call, Odoo 20)."""
+        self.authenticate('admin', 'admin')
+        resp = self.url_open('/members')
+        self.assertEqual(resp.status_code, 200)
+        title = _page_title(resp.text)
+        self.assertTrue(title.startswith('Explorer les membres | '), title)
 
     def test_members_with_query(self):
         self.authenticate('admin', 'admin')

@@ -2,8 +2,7 @@
 <odoo>
 
     <template id="portal_feed_page" name="Social feed">
-        <t t-call="portal.portal_layout">
-            <t t-set="head_title">Feed</t>
+        <t t-call="portal.portal_layout" additional_title.translate="Feed">
             <div class="o_portal_wrap">
                 <div class="container py-4" style="max-width: 720px;">
 

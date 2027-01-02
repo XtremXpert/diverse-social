@@ -4,8 +4,7 @@
     <!-- ══ Entrée « Mon compte » (réservée aux organisateurs) ═══════════════ -->
     <!-- ══ Devenir organisateur (demande) ═══════════════════════════════════ -->
     <template id="portal_become_organiser" name="Devenir organisateur">
-        <t t-call="portal.portal_layout">
-            <t t-set="head_title">Devenir organisateur</t>
+        <t t-call="portal.portal_layout" additional_title.translate="Devenir organisateur">
             <div class="o_portal_wrap">
                 <div class="container py-4" style="max-width:720px;">
                     <h2 class="mb-3" style="color:#1a1a2e;">🎪 Devenir organisateur</h2>
@@ -53,8 +52,7 @@
 
     <!-- ══ Liste « Mes événements » ═════════════════════════════════════════ -->
     <template id="portal_my_events" name="Mes événements">
-        <t t-call="portal.portal_layout">
-            <t t-set="head_title">Mes événements</t>
+        <t t-call="portal.portal_layout" additional_title.translate="Mes événements">
             <div class="o_portal_wrap">
                 <div class="container py-4">
                     <div class="d-flex align-items-center justify-content-between mb-4">
@@ -120,11 +118,10 @@
 
     <!-- ══ Formulaire (création + édition partagé) ══════════════════════════ -->
     <template id="portal_event_form" name="Formulaire événement">
+        <!-- Titre dynamique : t-set avant le t-call, sans espace parasite
+             (le contenu d'un t-set est rendu tel quel, retours à la ligne compris). -->
+        <t t-set="additional_title"><t t-if="event">Modifier l'événement</t><t t-else="">Nouvel événement</t></t>
         <t t-call="portal.portal_layout">
-            <t t-set="head_title">
-                <t t-if="event">Modifier l'événement</t>
-                <t t-else="">Nouvel événement</t>
-            </t>
             <div class="o_portal_wrap">
                 <div class="container py-4" style="max-width:760px;">
                     <div class="d-flex align-items-center justify-content-between mb-4">

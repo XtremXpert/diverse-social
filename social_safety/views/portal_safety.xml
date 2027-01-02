@@ -8,8 +8,7 @@
 
     <!-- ══ /safety page ══════════════════════════════════════════════════════ -->
     <template id="portal_safety_page" name="Safety and privacy">
-        <t t-call="portal.portal_layout">
-            <t t-set="head_title">Safety</t>
+        <t t-call="portal.portal_layout" additional_title.translate="Safety">
             <div class="o_portal_wrap">
                 <div class="container py-4" style="max-width:720px;">
 

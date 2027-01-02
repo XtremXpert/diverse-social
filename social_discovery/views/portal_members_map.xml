@@ -3,8 +3,7 @@
 
     <!-- Map page (full-width) -->
     <template id="members_map_page" name="Members map">
-        <t t-call="portal.portal_layout">
-            <t t-set="head_title">Carte des membres</t>
+        <t t-call="portal.portal_layout" additional_title.translate="Carte des membres">
             <div class="o_portal_wrap">
                 <div class="container-fluid py-4">
 
@@ -65,8 +64,7 @@
 
     <!-- Shown when a non-moderator hasn't opted in yet -->
     <template id="members_map_opt_in_required" name="Members map — opt-in required">
-        <t t-call="portal.portal_layout">
-            <t t-set="head_title">Carte des membres</t>
+        <t t-call="portal.portal_layout" additional_title.translate="Carte des membres">
             <div class="o_portal_wrap">
                 <div class="container py-5">
                     <div class="text-center" style="max-width: 540px; margin: 0 auto;">
