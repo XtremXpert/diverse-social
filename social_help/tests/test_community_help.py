@@ -9,12 +9,14 @@ class TestCommunityHelp(HttpCase):
         self.Param = self.env['ir.config_parameter'].sudo()
 
     def test_route_is_public(self):
+        # Le portail sert le français par défaut (diverse_club_social) : la
+        # charte s'affiche en français pour un visiteur sans choix de langue.
         response = self.url_open('/community/help')
         self.assertEqual(response.status_code, 200)
         body = response.text
-        self.assertIn('How do I post?', body)
-        self.assertIn('How do I report a problematic post?', body)
-        self.assertIn('Community charter', body)
+        self.assertIn('Comment publier?', body)
+        self.assertIn('Comment signaler une publication problématique?', body)
+        self.assertIn('Charte communautaire', body)
 
     def test_default_charter_placeholder_renders_when_unset(self):
         self.Param.set_str('social_help.charter_html', '')
