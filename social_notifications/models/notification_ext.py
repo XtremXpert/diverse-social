@@ -10,6 +10,7 @@ MOBILE_KINDS = {
     'group_invitation': 'group_invite',
     'meet_new': 'meet',
     'new_message': 'message',
+    'photo_request': 'photo_request',
 }
 
 
@@ -38,6 +39,7 @@ class ClubSocialNotification(models.Model):
         ('circle_added', 'Added to a circle'),
         ('post_new', 'New publication in my circle or relation'),
         ('meet_new', 'New meet'),
+        ('photo_request', 'Photo request'),
     ], ondelete={
         'event_registration': 'cascade',
         'group_join_request': 'cascade',
@@ -55,6 +57,7 @@ class ClubSocialNotification(models.Model):
         'circle_added': 'cascade',
         'post_new': 'cascade',
         'meet_new': 'cascade',
+        'photo_request': 'cascade',
     })
 
     @api.model_create_multi

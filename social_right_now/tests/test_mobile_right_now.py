@@ -90,6 +90,25 @@ class TestMobileRightNow(HttpCase):
         session.sudo().write({'started_at': fields.Datetime.now() - datetime.timedelta(hours=3)})
         self.assertEqual(self.call('GET', '/right-now').json()['items'], [])
 
+    def test_invisible_member_is_not_listed(self):
+        """Un membre invisible (discrétion) ne figure pas dans les disponibilités."""
+        self._activate(self.ami, note='Secret')
+        profile = self.env['club_social_profile.profile'].sudo().search([('user_id', '=', self.ami.id)], limit=1)
+        profile.invisible_until = fields.Datetime.now() + datetime.timedelta(hours=2)
+        ids = {i['user_id'] for i in self.call('GET', '/right-now').json()['items']}
+        self.assertNotIn(self.ami.id, ids)
+        profile.invisible_until = False
+        ids = {i['user_id'] for i in self.call('GET', '/right-now').json()['items']}
+        self.assertIn(self.ami.id, ids)
+
+    def test_personal_circle_does_not_expose_owner_right_now(self):
+        """Cercle personnel (privé) : y être rangé ne montre pas les disponibilités de son propriétaire."""
+        self._activate(self.inconnu, note='Privé')
+        profile = self.env['club_social_profile.profile'].sudo().search([('user_id', '=', self.inconnu.id)], limit=1)
+        profile.create_personal_circle("Ses proches").add_member(self.me)
+        ids = {i['user_id'] for i in self.call('GET', '/right-now').json()['items']}
+        self.assertNotIn(self.inconnu.id, ids)
+
     def test_reserved_to_social_members(self):
         outsider = new_test_user(self.env, login='hors.dispo@example.com', groups='base.group_portal')
         self.assertEqual(self.call('GET', '/right-now', user=outsider).status_code, 403)

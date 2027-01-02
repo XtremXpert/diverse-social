@@ -50,10 +50,15 @@ class DiscussChannel(models.Model):
         return (chats | relation_channels).sorted(lambda c: c.last_interest_dt or c.create_date, reverse=True)
 
     def _mobile_check_member(self, user):
-        """Le canal, en sudo, si ``user`` en est membre et que c'est une conversation mobile."""
+        """Le canal, en sudo, si ``user`` en est membre et que c'est une conversation mobile.
+
+        Une conversation archivée (fermée par un administrateur de groupe, lot serveur 2) n'est
+        plus une conversation de l'application : AccessError, comme une conversation inconnue.
+        """
         self.ensure_one()
         channel = self.sudo()
-        if channel.channel_type not in MOBILE_TYPES or user.partner_id not in channel.channel_member_ids.partner_id:
+        if (not channel.active or channel.channel_type not in MOBILE_TYPES
+                or user.partner_id not in channel.channel_member_ids.partner_id):
             raise AccessError(_("Conversation introuvable."))
         return channel
 
@@ -96,6 +101,8 @@ class DiscussChannel(models.Model):
                 'title': Profile._display_name_for_user(other) if other else channel.name,
                 'other_user_id': other.id or None,
                 'relation_id': None,
+                # Bloqué dans un sens ou l'autre : l'application affiche « Débloquer ».
+                'blocked': bool(other) and self.env['social_safety.block'].sudo().is_blocked(user, other),
             })
         elif relation := channel._mobile_relation():
             payload.update({
@@ -103,6 +110,7 @@ class DiscussChannel(models.Model):
                 'title': relation.name or channel.name,
                 'other_user_id': None,
                 'relation_id': relation.id,
+                'blocked': False,
             })
         else:
             # Groupe ou canal Discuss : son nom, sinon les pseudonymes des autres membres.
@@ -113,21 +121,25 @@ class DiscussChannel(models.Model):
                 'title': channel.name or ", ".join(names) + ("…" if len(others) > 4 else ""),
                 'other_user_id': None,
                 'relation_id': None,
+                'blocked': False,
             })
         return payload
 
     @api.model
     def _mobile_message(self, message, user, Profile):
         author = message.author_id.user_ids[:1]
+        deleted = bool(message.mobile_deleted)
         # sudo : pièces jointes d'un message déjà lisible par le membre (vérifié par l'appelant).
-        attachments = message.sudo().attachment_ids
+        attachments = message.sudo().attachment_ids if not deleted else self.env['ir.attachment']
         voice = attachments.filtered('voice_ids')[:1]
         return {
             'id': message.id,
             'author_user_id': author.id or None,
             'author_name': Profile._display_name_for_user(author) if author else (message.author_id.name or ''),
             'is_mine': message.author_id == user.partner_id,
-            'body': (html2plaintext(message.body or '') or '').strip(),
+            # Message retiré : corps vidé, marqueur pour les deux côtés, plus de pièce jointe.
+            'body': _("Message supprimé") if deleted else (html2plaintext(message.body or '') or '').strip(),
+            'deleted': deleted,
             'date': iso(message.date),
             # Message vocal (de l'application ou de Discuss) : à télécharger par /attachments/<id>.
             'voice': {'attachment_id': voice.id, 'mimetype': voice.mimetype} if voice else None,
@@ -227,6 +239,49 @@ class DiscussChannel(models.Model):
         """
         channel = self._mobile_check_member(user)
         return channel._smd_attachment(user, attachment_id, thumb=thumb)
+
+    def _mobile_channel_message(self, message_id):
+        """Message texte de cette conversation (jamais une notification système), en sudo."""
+        channel = self.sudo()
+        try:
+            message_id = int(message_id)
+        except (TypeError, ValueError):
+            return self.env['mail.message']
+        return self.env['mail.message'].sudo().search([
+            ('id', '=', message_id), ('model', '=', 'discuss.channel'), ('res_id', '=', channel.id),
+            ('message_type', '=', 'comment')], limit=1)
+
+    def _mobile_delete_message(self, user, message_id):
+        """Retire un message de la conversation : son auteur, ou un administrateur du groupe
+        dont la conversation (lobby, admin, autre) porte le canal. Corps vidé, marqueur
+        « Message supprimé », pièces jointes supprimées — pour les deux côtés."""
+        channel = self._mobile_check_member(user)
+        message = channel._mobile_channel_message(message_id)
+        if not message:
+            raise AccessError(_("Message introuvable."))
+        author = message.author_id.user_ids[:1]
+        allowed = author == user
+        if (not allowed and 'social_group_id' in channel._fields and channel.social_group_id
+                and 'social_group.group' in self.env):
+            allowed = channel.social_group_id.is_admin(user)
+        if not allowed:
+            raise UserError(_("Vous ne pouvez pas retirer ce message."))
+        if message.mobile_deleted:
+            return message
+        attachments = message.sudo().attachment_ids
+        message.sudo().write({'body': '', 'mobile_deleted': True})
+        if attachments:
+            attachments.sudo().unlink()
+        return message
+
+    def _mobile_leave(self, user):
+        """Quitte une conversation : le membre en est retiré (l'historique reste aux autres).
+        Le lobby d'un groupe ne se quitte pas (la porte de sortie est le départ du groupe)."""
+        channel = self._mobile_check_member(user)
+        member = channel.channel_member_ids.filtered(lambda m: m.partner_id == user.partner_id)[:1]
+        if member:
+            member.sudo().unlink()
+        return True
 
     def _mobile_mark_read(self, user, last_message_id):
         channel = self._mobile_check_member(user)

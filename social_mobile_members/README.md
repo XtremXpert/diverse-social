@@ -37,11 +37,13 @@ contact de `social_messaging_discuss` (`can_message`) et sur `social_meet` s'il 
 - `verified` : année de naissance d'adulte confirmée.
 - `meets_honored` : rencontres terminées, non annulées, auxquelles le membre a participé (hôte ou
   invité) — zéro si `social_meet` n'est pas installé.
-- `statut`, `role`, `experience`, `looking_for` : champs du profil libertin quand ils existent
-  (sinon `null`).
+- `statut`, `role`, `experience`, `looking_for`, `partner_required` : profil libertin (lot serveur 2 —
+  voir `social_mobile/README.md`) ; `null` quand le champ n'existe pas ou n'est pas renseigné.
+- `avatar_url` : photo voilée (`…/photo?veiled=1`) dans la recherche ; sur la fiche, photo nette
+  seulement pour le demandeur dont la demande de photo a été acceptée (ou pour soi-même), voilée sinon.
 - `can_message` : la politique de contact de la messagerie autorise une conversation
   (connexion, groupe ou cercle commun, disponibilité, ou conversation déjà existante).
-- `404` si le membre est bloqué (dans un sens ou l'autre), banni, ou si son profil n'est pas
-  visible de l'appelant (`visibility = connections` sans connexion acceptée).
+- `404` si le membre est bloqué (dans un sens ou l'autre), banni, invisible (discrétion), ou si son
+  profil n'est pas visible de l'appelant (`visibility = connections` sans connexion acceptée).
 
 Tests : `tests/test_members.py` (bac à sable Odoo 20, base `ds20_*`).

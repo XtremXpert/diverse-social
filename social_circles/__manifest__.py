@@ -1,6 +1,6 @@
 {
     'name': 'Social Circles',
-    'version': '20.0.5.0.0',
+    'version': '20.0.5.1.0',
     'category': 'Social',
     'summary': 'Trust circles and relationship types: organise connections into named tiers and define relationship dynamics',
     'author': 'XtremXpert',

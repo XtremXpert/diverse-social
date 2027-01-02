@@ -1,6 +1,6 @@
 {
     'name': 'Social Mobile — Membres',
-    'version': '20.0.1.0.0',
+    'version': '20.0.1.1.0',
     'category': 'Social / Communication',
     'summary': "Recherche de membres et fiche profil dans l'application mobile",
     'description': """Recherche de personnes et fiche d'un membre pour l'application mobile :

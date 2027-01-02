@@ -36,10 +36,12 @@ class CirclesPortal(CustomerPortal):
             addable = connections.filtered(lambda u: u not in in_circle)
             circles_with_addable.append((circle, addable))
 
-        # Circles from other users where I am a member (read allowed via rule_circle_member_read)
+        # Circles from other users where I am a member (read allowed via rule_circle_member_read).
+        # Les cercles personnels (lot serveur 2) sont privés : jamais montrés à la personne rangée.
         others_circles = request.env['social_circles.circle'].search([
             ('member_ids', 'in', user.id),
             ('profile_id.user_id', '!=', user.id),
+            ('type_id.owner_user_id', '=', False),
         ], order='profile_id, sequence, id')
 
         # Pre-fetch member names with sudo() to avoid res.users record rules
@@ -57,9 +59,11 @@ class CirclesPortal(CustomerPortal):
 
         # Circle types already used by this profile (to hide from the "add" list)
         used_type_ids = circles.mapped('type_id').ids
+        # Catalogue du club seulement : les types personnels des autres membres ne se proposent pas.
         available_types = request.env['social_circles.circle_type'].search([
             ('active', '=', True),
             ('id', 'not in', used_type_ids),
+            ('owner_user_id', '=', False),
         ], order='sequence, id')
 
         # Invitations de cercle reçues (en attente de ma réponse).
@@ -92,7 +96,9 @@ class CirclesPortal(CustomerPortal):
         except (ValueError, TypeError):
             return request.redirect('/my/circles?error=type_required')
         circle_type = request.env['social_circles.circle_type'].sudo().browse(type_id).exists()
-        if not circle_type:
+        if not circle_type or (circle_type.owner_user_id
+                               and circle_type.owner_user_id != request.env.user):
+            # Type inconnu, ou type personnel d'un autre membre : refusé.
             return request.redirect('/my/circles?error=type_required')
         profile = request.env['club_social_profile.profile'].get_or_create_for_user(request.env.user)
         # Savepoint so the INSERT rolls back when _check_unique_type raises.

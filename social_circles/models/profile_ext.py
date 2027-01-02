@@ -52,9 +52,40 @@ class ClubSocialProfile(models.Model):
     # ── API ───────────────────────────────────────────────────────────────────
 
     def get_circles_for(self, viewer_user):
-        """Return circles of this profile that contain viewer_user."""
+        """Cercles de ce profil (du catalogue partagé) qui contiennent viewer_user.
+
+        Les cercles personnels (type dont le membre est propriétaire, lot serveur 2) sont
+        privés : y être rangé ne donne aucun droit de visibilité.
+        """
         self.ensure_one()
-        return self.circle_ids.filtered(lambda c: viewer_user in c.member_ids)
+        return self.circle_ids.filtered(
+            lambda c: not c.type_id.owner_user_id and viewer_user in c.member_ids)
+
+    def create_personal_circle(self, name, description=None):
+        """Cercle personnel nommé (« Mes relations », lot serveur 2).
+
+        Crée un type de cercle privé (``owner_user_id`` = ce membre) et le cercle de ce profil
+        qui le porte : nom libre, visible de moi seul. Le rangement des personnes est direct
+        (``circle.add_member``), sans consentement ni invitation.
+        """
+        self.ensure_one()
+        name = (name or '').strip()
+        description = (description or '').strip() or False
+        if not name:
+            raise ValidationError(_("Donnez un nom à ce cercle."))
+        if len(name) > 60:
+            raise ValidationError(_("Nom trop long : 60 caractères au plus."))
+        if len(description or '') > 500:
+            raise ValidationError(_("Description trop longue : 500 caractères au plus."))
+        if any(c.display_name.casefold() == name.casefold() for c in self.sudo().circle_ids):
+            raise ValidationError(_("Un de vos cercles porte déjà ce nom."))
+        circle_type = self.env['social_circles.circle_type'].sudo().create({
+            'name': name, 'description': description, 'owner_user_id': self.user_id.id, 'sequence': 50,
+        })
+        return self.env['social_circles.circle'].sudo().create({
+            'profile_id': self.id, 'type_id': circle_type.id, 'name': name,
+            'description': description, 'sequence': 50,
+        })
 
     def is_in_any_circle(self, viewer_user):
         self.ensure_one()

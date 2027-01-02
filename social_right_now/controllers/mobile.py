@@ -42,7 +42,11 @@ class SocialRightNowApi(http.Controller):
         if 'social_circles.circle' in env:
             Circle = env['social_circles.circle'].sudo()
             ids.update(Circle.search([('profile_id.user_id', '=', viewer.id)]).member_ids.ids)
-            ids.update(Circle.search([('member_ids', 'in', [viewer.id])]).profile_id.user_id.ids)
+            # Les cercles personnels d'un autre membre sont privés (lot serveur 2) : y être rangé
+            # ne montre pas ses disponibilités.
+            ids.update(Circle.search([
+                ('member_ids', 'in', [viewer.id]), ('type_id.owner_user_id', '=', False),
+            ]).profile_id.user_id.ids)
         if 'social_relation.relation' in env:
             relations = env['social_relation.relation'].sudo().search([
                 ('state', '=', 'active'),
@@ -66,8 +70,9 @@ class SocialRightNowApi(http.Controller):
         items = []
         for session in sessions:
             profile = Profile.search([('user_id', '=', session.user_id.id)], limit=1)
-            if profile and (getattr(profile, 'panic_mode', False) or getattr(profile, 'is_banned', False)):
-                continue  # mode discret ou compte suspendu : rien ne s'affiche
+            if profile and (getattr(profile, 'panic_mode', False) or getattr(profile, 'is_banned', False)
+                            or profile._mobile_is_invisible()):
+                continue  # mode discret, invisible temporaire ou compte suspendu : rien ne s'affiche
             items.append(self._item(session))
         return json_response({'items': items})
 

@@ -71,6 +71,15 @@ class SocialCircle(models.Model):
                     name=circle.type_id.name,
                 ))
 
+    def unlink(self):
+        # Un type personnel n'appartient qu'à son cercle : il s'en va avec lui.
+        personal_types = self.type_id.filtered('owner_user_id')
+        res = super().unlink()
+        if personal_types:
+            still_used = self.env['social_circles.circle'].sudo().search([('type_id', 'in', personal_types.ids)])
+            (personal_types - still_used.type_id).sudo().unlink()
+        return res
+
     def add_member(self, user):
         self.ensure_one()
         if user not in self.member_ids:
