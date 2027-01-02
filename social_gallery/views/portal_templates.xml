@@ -15,9 +15,7 @@
     <template id="portal_gallery_list" name="Galeries">
         <t t-call="portal.portal_layout">
             <t t-set="breadcrumbs_searchbar" t-value="False"/>
-            <t t-call="portal.portal_searchbar">
-                <t t-set="title">Galeries</t>
-            </t>
+            <t t-call="portal.portal_searchbar" title.translate="Galeries"/>
             <div class="container mt-4">
                 <t t-if="not galleries">
                     <div class="alert alert-info">Aucune galerie disponible.</div>

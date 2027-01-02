@@ -77,6 +77,23 @@ class TestConsentPortalHttp(HttpCase):
         self.assertEqual(resp.status_code, 200)
         self.assertIn(b'consent', resp.content.lower())
 
+    def test_titres_dans_la_barre(self):
+        """Les titres arrivent jusqu'à portal_searchbar (Odoo 20 : le corps
+        d'un t-call a sa propre portée, un t-set dans le t-call ne parvient
+        plus au gabarit appelé)."""
+        self._setup_gate()
+        self.authenticate('admin', 'admin')
+        for path, titre in (
+            ('/my/consent', 'My consents'),
+            ('/my/consent/gate', 'My consent gate'),
+            ('/my/consent/received', 'Received requests'),
+            ('/my/consent/sent', 'My sent requests'),
+        ):
+            resp = self.url_open(path)
+            self.assertEqual(resp.status_code, 200, path)
+            self.assertIn('>%s</span>' % titre, resp.text, path)
+            self.assertNotIn('No title', resp.text, path)
+
     # ── /my/consent/gate ──────────────────────────────────────────────────────
 
     def test_my_gate_page_ok(self):

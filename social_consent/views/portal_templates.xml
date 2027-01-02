@@ -5,9 +5,7 @@
     <!-- ── Portal: dashboard /my/consent ──────────────────────────────────── -->
     <template id="portal_my_consent" name="Consent — Dashboard">
         <t t-call="portal.portal_layout">
-            <t t-call="portal.portal_searchbar">
-                <t t-set="title">My consents</t>
-            </t>
+            <t t-call="portal.portal_searchbar" title.translate="My consents"/>
 
             <div class="row g-4 mt-1">
 
@@ -138,9 +136,7 @@
     <!-- ── Portal: manage my gate /my/consent/gate ────────────────────────── -->
     <template id="portal_my_gate" name="Consent — My gate">
         <t t-call="portal.portal_layout">
-            <t t-call="portal.portal_searchbar">
-                <t t-set="title">My consent gate</t>
-            </t>
+            <t t-call="portal.portal_searchbar" title.translate="My consent gate"/>
 
             <div style="max-width: 700px;">
 
@@ -286,9 +282,7 @@
     <!-- ── Portal: received requests /my/consent/received ─────────────────── -->
     <template id="portal_received_requests" name="Consent — Received requests">
         <t t-call="portal.portal_layout">
-            <t t-call="portal.portal_searchbar">
-                <t t-set="title">Received requests</t>
-            </t>
+            <t t-call="portal.portal_searchbar" title.translate="Received requests"/>
 
             <!-- Filter by state -->
             <div class="mb-3 d-flex gap-2 flex-wrap">
@@ -357,9 +351,7 @@
     <!-- ── Portal: my sent requests /my/consent/sent ─────────────────────── -->
     <template id="portal_sent_requests" name="Consent — Sent requests">
         <t t-call="portal.portal_layout">
-            <t t-call="portal.portal_searchbar">
-                <t t-set="title">My sent requests</t>
-            </t>
+            <t t-call="portal.portal_searchbar" title.translate="My sent requests"/>
 
             <t t-if="not requests">
                 <div class="alert alert-info">

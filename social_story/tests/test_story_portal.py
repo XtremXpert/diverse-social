@@ -117,6 +117,16 @@ class TestStoryPortalHttp(HttpCase):
         resp = self.url_open('/my/stories')
         self.assertEqual(resp.status_code, 200)
 
+    def test_my_stories_titre_dans_la_barre(self):
+        """Le titre arrive jusqu'à portal_searchbar (Odoo 20 : le corps d'un
+        t-call a sa propre portée, un t-set dans le t-call ne parvient plus
+        au gabarit appelé)."""
+        self.authenticate('admin', 'admin')
+        resp = self.url_open('/my/stories')
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn('>Mes stories</span>', resp.text)
+        self.assertNotIn('No title', resp.text)
+
     def test_my_stories_filter_active(self):
         self.authenticate('admin', 'admin')
         _csrf = self.csrf_token()
