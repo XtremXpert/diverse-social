@@ -1,6 +1,6 @@
 {
     'name': 'Social Negotiation',
-    'version': '20.0.1.0.0',
+    'version': '20.0.1.1.0',
     'category': 'Social',
     'summary': 'Co-authored negotiation documents: shared limits, desires, safeguards and co-signatures',
     'author': 'XtremXpert',

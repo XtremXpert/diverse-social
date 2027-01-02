@@ -14,11 +14,12 @@ _STATES = {
 }
 
 _VALID_RESPONSE = frozenset({'oui', 'soft', 'non', 'na', ''})
-_VALID_CATEGORY = frozenset({'hard_limit', 'soft_limit', 'desire', 'safeguard', 'other'})
+_VALID_CATEGORY = frozenset({'hard_limit', 'soft_limit', 'off_table', 'desire', 'safeguard', 'other'})
 
 _CAT_LABELS = {
     'hard_limit': 'Limites dures',
     'soft_limit': 'Limites douces',
+    'off_table': 'Hors de la table',
     'desire': 'Désirs',
     'safeguard': 'Safeguards / Aftercare',
     'other': 'Autre',
@@ -45,10 +46,13 @@ class NegotiationPortal(CustomerPortal):
 
     # ── Liste ─────────────────────────────────────────────────────────────
 
-    @route('/my/negotiation', auth='user', website=True)
+    @route(['/my/negotiation', '/my/negotiations'], auth='user', website=True)
     def my_negotiations(self, page=1, state='all', **kw):
         user = request.env.user
-        domain = ['|', ('initiator_id', '=', user.id), ('partner_id', '=', user.id)]
+        # Les fiches personnelles (sans partenaire, désirs et limites de l'application mobile)
+        # ne sont pas des documents à deux : le portail garde les négociations entre membres.
+        domain = ['|', ('initiator_id', '=', user.id), ('partner_id', '=', user.id),
+                  ('partner_id', '!=', False)]
         if state != 'all':
             domain.append(('state', '=', state))
         total = request.env['social_negotiation.negotiation'].search_count(domain)

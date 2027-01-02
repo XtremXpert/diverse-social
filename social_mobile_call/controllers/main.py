@@ -34,7 +34,9 @@ class SocialMobileCallApi(http.Controller):
 
     @http.route(f'{API}/chats/<int:channel_id>/call', methods=['GET'], **ROUTE)
     def call_state(self, channel_id):
-        return self._run(channel_id, lambda c, u: {'call': c._mobile_call_state(u)})
+        """Lobby d'appel : état, qui attend, participants (caméra), compte ; ``call`` reste pour
+        les versions installées de l'application."""
+        return self._run(channel_id, lambda c, u: dict(c._mobile_call_lobby(u), call=c._mobile_call_state(u)))
 
     @http.route(f'{API}/chats/<int:channel_id>/call/join', methods=['POST'], **ROUTE)
     def call_join(self, channel_id):

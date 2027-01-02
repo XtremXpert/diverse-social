@@ -1,6 +1,6 @@
 {
     'name': 'Social Mobile Feed',
-    'version': '20.0.1.0.0',
+    'version': '20.0.1.1.0',
     'category': 'Social / Communication',
     'summary': "Publications dans l'application mobile : fil, écrire, réagir, commenter, photos",
     'description': """
@@ -15,7 +15,10 @@ Publications (``social_base.post``) dans l'API de l'application mobile (``/api/s
     'depends': [
         'social_mobile',
         'social_feed',
+        'social_post_categories',
     ],
-    'data': [],
+    'data': [
+        'data/intent_categories.xml',
+    ],
     'installable': True,
 }

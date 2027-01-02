@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <!-- Intentions du Fil de l'application mobile (catégories de social_post_categories).
+         noupdate : le club peut renommer une intention sans qu'une mise à jour l'écrase. -->
+    <record id="intent_category_party" model="social_post_categories.category">
+        <field name="name">Soirée</field>
+        <field name="code">party</field>
+        <field name="icon">fa-glass</field>
+        <field name="color">#d63384</field>
+        <field name="sequence">10</field>
+    </record>
+    <record id="intent_category_seeking" model="social_post_categories.category">
+        <field name="name">Recherche</field>
+        <field name="code">seeking</field>
+        <field name="icon">fa-search</field>
+        <field name="color">#0d6efd</field>
+        <field name="sequence">20</field>
+    </record>
+    <record id="intent_category_share" model="social_post_categories.category">
+        <field name="name">Partage</field>
+        <field name="code">share</field>
+        <field name="icon">fa-share-nodes</field>
+        <field name="color">#198754</field>
+        <field name="sequence">30</field>
+    </record>
+    <record id="intent_category_question" model="social_post_categories.category">
+        <field name="name">Question</field>
+        <field name="code">question</field>
+        <field name="icon">fa-circle-question</field>
+        <field name="color">#fd7e14</field>
+        <field name="sequence">40</field>
+    </record>
+</odoo>

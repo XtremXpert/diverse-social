@@ -198,6 +198,13 @@ class TestPortalNegotiationHttp(HttpCase):
         self.assertEqual(resp.status_code, 200)
         self.assertIn(b'gociation', resp.content)
 
+    def test_alias_plural_ok(self):
+        """La route /my/negotiations (celle que la charte nommait) rend la même page."""
+        self.authenticate('admin', 'admin')
+        resp = self.url_open('/my/negotiations')
+        self.assertEqual(resp.status_code, 200, "l'alias pluriel rend la page, plus 404")
+        self.assertIn(b'gociation', resp.content)
+
     def test_list_has_create_form_for_connections(self):
         self._setup_users()
         self.authenticate('admin', 'admin')

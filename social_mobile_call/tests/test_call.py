@@ -188,6 +188,34 @@ class TestMobileCall(MobileCallCase):
         self.assertEqual(res.status_code, 403, res.text)
         self.assertFalse(self.channel.rtc_session_ids)
 
+    def test_call_lobby(self):
+        """Le lobby : qui attend, combien sont dans l'appel, caméra avant d'entrer."""
+        state = self.call('GET', f'/chats/{self.chat_id}/call', self.a).json()
+        self.assertEqual(state['state'], 'idle')
+        self.assertEqual(state['channel_id'], self.chat_id)
+        self.assertEqual(state['count'], 0)
+        self.assertEqual(state['participants'], [])
+        # L'autre membre regarde la conversation en ce moment : il attend, hors de l'appel.
+        self.assertEqual(state['waiting'], [{'user_id': self.b.id, 'nickname': 'B'}])
+        self.assertFalse(state['call']['active'], "l'ancien résumé reste pour les versions installées")
+
+        self.join(self.a)
+        b_state = self.call('GET', f'/chats/{self.chat_id}/call', self.b).json()
+        self.assertEqual(b_state['state'], 'ringing')
+        self.assertEqual(b_state['count'], 1)
+        self.assertEqual(b_state['participants'],
+                         [{'user_id': self.a.id, 'nickname': 'A', 'camera': False}])
+        self.assertEqual(b_state['waiting'], [], "plus personne n'attend hors de l'appel")
+        # A allume sa caméra : l'écran du lobby le dit avant d'entrer.
+        self.channel.rtc_session_ids.write({'is_camera_on': True})
+        b_state = self.call('GET', f'/chats/{self.chat_id}/call', self.b).json()
+        self.assertTrue(b_state['participants'][0]['camera'])
+        # B rejoint : appel actif à deux, plus de sonnerie.
+        self.join(self.b)
+        b_active = self.call('GET', f'/chats/{self.chat_id}/call', self.b).json()
+        self.assertEqual(b_active['state'], 'active')
+        self.assertEqual(b_active['count'], 2)
+
     def test_sfu_unavailable(self):
         self._configure_sfu(enabled=False)
         self.assertEqual(self.join(self.a).status_code, 503)

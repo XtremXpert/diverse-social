@@ -67,6 +67,10 @@ class TestPortalCall(HttpCase):
     def setUp(self):
         super().setUp()
         self._configure_sfu()
+        # Les deux membres regardent la conversation (le portail relève les messages) : un appel ne
+        # se lance que vers quelqu'un qui y est en ce moment (règle de présence, 20.0).
+        self.channel._mobile_mark_present(self.a)
+        self.channel._mobile_mark_present(self.b)
         self.bus = []
         Bus = self.registry['bus.bus']
 

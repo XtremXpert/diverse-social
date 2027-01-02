@@ -11,6 +11,7 @@ _RESPONSE = [
 _CATEGORY = [
     ('hard_limit', 'Hard Limit'),
     ('soft_limit', 'Soft Limit'),
+    ('off_table', 'Off the table'),
     ('desire', 'Desire'),
     ('safeguard', 'Safeguard / Aftercare'),
     ('other', 'Other'),
@@ -28,8 +29,13 @@ class SocialNegotiation(models.Model):
         default=lambda self: self.env.user, ondelete='restrict', index=True,
     )
     partner_id = fields.Many2one(
-        'res.users', string='Partner', required=True,
+        'res.users', string='Partner',
         ondelete='restrict', index=True,
+        help="Vide pour une fiche personnelle (désirs et limites du membre, sans partenaire).",
+    )
+    relationship_status = fields.Char(
+        'Relationship Status',
+        help="Situation telle que le membre la décrit (célibataire, en couple, polyamoureuse…).",
     )
     state = fields.Selection([
         ('draft', 'Draft'),
