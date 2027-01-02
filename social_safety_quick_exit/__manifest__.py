@@ -1,6 +1,6 @@
 {
     'name': 'Social Safety — Quick Exit (camouflage MétéoMédia)',
-    'version': '19.0.1.0.0',
+    'version': '20.0.1.0.0',
     'category': 'Social',
     'summary': 'Bouton de sortie rapide + camouflage visuel (déguisement météo) '
                'sur les pages sensibles — module optionnel séparé de social_safety',

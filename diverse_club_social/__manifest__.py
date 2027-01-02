@@ -1,6 +1,6 @@
 {
     'name': 'Diverse — Club Social',
-    'version': '20.0.1.0.24',
+    'version': '20.0.1.0.25',
     'category': 'Social',
     'summary': 'Leaf module for www.diverse-cite.com — assembles all social modules with site-specific config',
     'author': 'XtremXpert',
@@ -23,6 +23,10 @@
         'social_search',
         # Safety & consent
         'social_safety',
+        # Bouton de sortie rapide ⏻ + camouflage (titre, favicon) sur les pages
+        # sensibles : extrait de social_safety en module feuille ; le portail
+        # Diverse-Cité le publie (sécurité des membres).
+        'social_safety_quick_exit',
         'social_consent',
         'social_negotiation',
         'social_age_gate',
@@ -57,6 +61,12 @@
         'social_messaging_discuss',
         # Conversation de groupe de chaque groupe
         'social_group_discuss',
+        # Appels : bouton « Appeler » du profil (social_calling_discuss, dépendance
+        # de social_mobile_call) et négociation d'appel de la messagerie du
+        # portail (/my/messages/<canal>/call/*). Installés en production par
+        # social_mobile_call ; le méta-module doit les tirer pour qu'une base
+        # neuve (et le bootstrap e2e) les aie aussi.
+        'social_mobile_call',
         # Website (homepage override)
         'website',
         'website_sale',
