@@ -404,7 +404,7 @@
     </template>
 
     <template id="portal_dashboard_invite" inherit_id="club_social_profile.portal_dashboard">
-        <xpath expr="//div[@id='dashboard_sidebar']/t[1]" position="before">
+        <xpath expr="//div[@id='dashboard_sidebar']/*[1]" position="before">
             <t t-call="social_reputation.portal_dashboard_invite_card"/>
         </xpath>
     </template>
